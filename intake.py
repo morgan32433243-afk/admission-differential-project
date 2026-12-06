@@ -1,0 +1,90 @@
+"""Synthetic-case abdominal pain intake; no diagnosis or external services."""
+from dataclasses import dataclass, field
+import math
+
+SECTIONS = [
+    ("location", "L｜位置", ["右上腹", "上腹", "左上腹", "右側腹", "臍周", "左側腹", "右下腹", "下腹", "左下腹", "瀰漫性", "其他"]),
+    ("quality", "Q｜性質", ["絞痛", "悶痛", "刺痛", "灼熱", "壓迫感", "其他"]),
+    ("onset", "O｜起始方式", ["突發", "逐漸發作", "不確定"]),
+    ("factors", "P｜誘發或緩解因素", ["進食加劇", "活動加劇", "排便後改善", "姿勢改變影響", "無明顯因素", "其他"]),
+    ("episode", "E｜發作型態（待確認定義）", ["持續", "間歇", "反覆發作", "不確定"]),
+    ("radiation", "R｜放射", ["背部", "右肩", "鼠蹊部", "無放射", "其他"]),
+    ("associated", "A｜伴隨症狀", ["發燒", "噁心", "嘔吐", "腹瀉", "便秘", "血便", "黑便", "黃疸", "排尿症狀", "其他"]),
+    ("history", "相關病史", ["腹部手術", "膽結石", "肝膽疾病", "腸胃疾病", "其他"]),
+    ("exam", "理學檢查", ["腹部壓痛", "反彈痛", "腹部僵硬", "其他"]),
+    ("associated_no", "明確否認：伴隨症狀", ["發燒", "噁心", "嘔吐", "腹瀉", "便秘", "血便", "黑便", "黃疸", "排尿症狀"]),
+    ("history_no", "明確否認：相關病史", ["腹部手術", "膽結石", "肝膽疾病", "腸胃疾病"]),
+    ("exam_no", "明確沒有：檢查結果", ["腹部壓痛", "反彈痛", "腹部僵硬"]),
+]
+
+MEASURES = {
+    'age':('年齡','歲'), 'sbp':('收縮壓','mmHg'), 'dbp':('舒張壓','mmHg'), 'hr':('心率','次/min'), 'rr':('呼吸頻率','次/min'),
+    'temperature':('體溫','°C'), 'spo2':('SpO₂','%'), 'wbc':('WBC','×10³/µL'), 'hb':('Hb','g/dL'),
+    'platelets':('Platelet','×10³/µL'), 'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'),
+    'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'), 'ast':('AST','U/L'), 'alt':('ALT','U/L'),
+    'bilirubin':('總 bilirubin','mg/dL'), 'lipase':('Lipase','U/L'), 'crp':('CRP','mg/dL'),
+}
+
+@dataclass
+class Intake:
+    selections: dict = field(default_factory=dict)
+    values: dict = field(default_factory=dict)
+    measurements: dict = field(default_factory=dict)
+
+    def set_selection(self, key, values):
+        section = next((s for s in SECTIONS if s[0] == key), None)
+        if not section or not set(values).issubset(section[2]):
+            raise ValueError("無效選項")
+        if "無放射" in values and len(values) > 1:
+            raise ValueError("無放射不能與其他放射位置同時選擇")
+        partner = key[:-3] if key.endswith('_no') else key + '_no'
+        conflicts = set(values) & set(self.selections.get(partner, []))
+        if conflicts:
+            names = '、'.join(v for v in values if v in conflicts)
+            raise ValueError(f'「{names}」已在另一頁選為相反答案；請先到另一頁取消該項，再回來選擇。')
+        self.selections[key] = list(values)
+
+    def set_measurements(self, values, when):
+        if not set(values).issubset(MEASURES):
+            raise ValueError('無效數值欄位')
+        clean = {}
+        for key, raw in values.items():
+            raw = raw.strip()
+            if not raw:
+                clean[key] = None
+                continue
+            try:
+                n = float(raw)
+            except ValueError:
+                raise ValueError(f'{MEASURES[key][0]} 請輸入數字') from None
+            if not math.isfinite(n) or n < 0:
+                raise ValueError(f'{MEASURES[key][0]} 請輸入非負有限數字')
+            clean[key] = {'value':n, 'unit':MEASURES[key][1], 'time':when.strip() or '未提供'}
+        self.measurements.update(clean)
+
+    def set_values(self, values):
+        allowed = {"pain", "duration", "vitals", "labs", "other"}
+        if not set(values).issubset(allowed):
+            raise ValueError("無效欄位")
+        pain = values.get("pain", "").strip()
+        if pain:
+            try:
+                n = float(pain)
+            except ValueError:
+                raise ValueError("疼痛分數請填 0–10 的數字") from None
+            if not 0 <= n <= 10:
+                raise ValueError("疼痛分數請填 0–10 的數字")
+        self.values.update({k: v.strip() for k, v in values.items()})
+
+    def summary(self):
+        lines = ["主訴：腹痛（虛構案例）", "未選項目為未知，不能視為陰性。"]
+        for key, title, _ in SECTIONS:
+            values = self.selections.get(key, [])
+            lines.append(f"{title}：{'、'.join(values) if values else '未知／未詢問'}")
+        for key, title in [("pain", "Q｜疼痛程度（0–10）"), ("duration", "發作時間／病程"), ("vitals", "生命徵象及單位"), ("labs", "檢驗／影像及時間"), ("other", "其他補充及明確陰性")]:
+            lines.append(f"{title}：{self.values.get(key) or '未知／未提供'}")
+        lines.append('結構化生命徵象與檢驗（空白為未知；單位需確認）：')
+        for key, record in self.measurements.items():
+            if record:
+                lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}（時間：{record['time']}）")
+        return "\n".join(lines)

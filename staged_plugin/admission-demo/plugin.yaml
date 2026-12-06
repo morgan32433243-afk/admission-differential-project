@@ -1,0 +1,6 @@
+name: admission-demo
+version: 0.1.0
+description: "Synthetic-only abdominal intake interaction for a restricted Discord channel."
+author: local
+hooks:
+  - pre_gateway_dispatch
