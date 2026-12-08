@@ -1,6 +1,11 @@
 """Staged gateway hook, not installed. Synthetic cases and explicit channel only."""
 import asyncio
 import os
+from datetime import datetime
+import logging
+import discord
+
+logger = logging.getLogger(__name__)
 
 def dispatch(event, gateway, **_):
     source = event.source
@@ -24,13 +29,31 @@ def dispatch(event, gateway, **_):
     if not channel:
         return {'action':'skip', 'reason':'admission demo channel unavailable'}
     async def send_view():
+        target = channel
+        # A Discord thread created from the triggering message has the same ID
+        # as that message. Reuse it; otherwise create a fresh sibling thread.
+        message_id = str(getattr(event, 'message_id', '') or getattr(source, 'message_id', '') or '')
+        already_created = bool(parent_id and message_id and chat_id == message_id)
+        if not already_created:
+            parent = channel if chat_id == allow_channel else client.get_channel(int(allow_channel))
+            try:
+                target = await parent.create_thread(
+                    name='腹痛評估（虛構案例）' + datetime.now().strftime(' %m-%d %H:%M:%S'),
+                    type=discord.ChannelType.public_thread,
+                    auto_archive_duration=1440,
+                    reason='獨立腹痛問診測試',
+                )
+            except (discord.HTTPException, discord.Forbidden, AttributeError):
+                logger.exception('Could not create admission assessment thread')
+                await channel.send('無法建立腹痛評估討論串，請確認機器人的建立討論串權限後重試。')
+                return
         if text == '#腹痛總覽測試':
             from overview_prototype import send_overview
-            await send_overview(channel, int(owner))
+            await send_overview(target, int(owner))
         else:
             from discord_prototype import IntakeView
             view = IntakeView(int(owner))
-            await channel.send(view.heading(), view=view)
+            await target.send(view.heading(), view=view)
     asyncio.get_running_loop().create_task(send_view())
     return {'action':'skip', 'reason':'admission demo interaction'}
 

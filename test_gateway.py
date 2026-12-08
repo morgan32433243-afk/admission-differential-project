@@ -11,6 +11,9 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         class Channel:
             async def send(self, content, view):
                 sent.append((content, view))
+            async def create_thread(self, **kwargs):
+                self.created = getattr(self, 'created', 0) + 1
+                return self
         channel = Channel()
         client = SimpleNamespace(get_channel=lambda channel_id: channel if channel_id == 123 else None)
         platform = SimpleNamespace(value='discord')
@@ -27,8 +30,26 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(plugin.dispatch(event, gateway)['action'], 'skip')
             await asyncio.sleep(0.05)
         self.assertEqual(len(sent), 1)
+        self.assertEqual(channel.created, 1)
         self.assertIn('虛構案例', sent[0][0])
         self.assertEqual(sent[0][1].owner, 456)
+        sent[0][1].stop()
+
+    async def test_gateway_created_thread_is_reused(self):
+        from enum import Enum
+        class Platform(Enum): DISCORD = 'discord'
+        sent = []
+        class Thread:
+            async def send(self, content, view): sent.append((content, view))
+        thread = Thread()
+        source = SimpleNamespace(platform=Platform.DISCORD, chat_id='124', parent_chat_id='123', user_id='456', message_id='124')
+        client = SimpleNamespace(get_channel=lambda key: thread if key == 124 else None)
+        gateway = SimpleNamespace(_is_user_authorized=lambda src: True, adapters={Platform.DISCORD:SimpleNamespace(_client=client)})
+        with patch.dict(os.environ, {'ADMISSION_DEMO_CHANNEL_ID':'123','ADMISSION_DEMO_USER_ID':'456'}):
+            result = plugin.dispatch(SimpleNamespace(source=source, text='#腹痛測試'), gateway)
+            await asyncio.sleep(0.05)
+        self.assertEqual(result['action'], 'skip')
+        self.assertEqual(len(sent), 1)
         sent[0][1].stop()
 
     async def test_disallowed_channel_has_no_side_effect(self):

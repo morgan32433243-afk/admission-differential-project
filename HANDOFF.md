@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-08：每次腹痛入口建立獨立 Discord 討論串的程式已完成；若 gateway 已由該訊息建立討論串則沿用，從既有討論串發起新的問診則在 #general 下另建。無法建立時顯示錯誤，不回退將問診貼到 #general。16 項本機測試通過；尚未重啟 gateway 載入新版或完成 Discord 實測，等待使用者同意重啟（會清除暫存病例）。
+
 2026-12-08 晚間：總覽新增「基本資料及生命徵象」固定區塊，顯示性別（病史記錄）、年齡、血壓、心率、呼吸、體溫與 SpO₂；數值仍由 Discord 表單輸入，同步摘要及畫面。15 項測試通過。使用者同意後已重啟 Clinical gateway，19:56 重新連線；Discord/iPhone 實測仍待做。
 
 2026-12-08：使用者不滿意分頁，要求在 Discord 像 ECG Compass 攤開選項；定義 LQQOPERA 為 Location、Quality、Quantity/Time course、Onset、Precipitating、Exacerbating、Relieving、Accompanying。已完成總覽原型 `overview_prototype.py`，各區分訊息同時展示、症狀／病史／檢查三態切換，放射另列補充；`#腹痛總覽測試` 已部署，Clinical gateway 19:49 已重新連線。**尚未完成 Discord／iPhone 驗證。** 不同於 ephemeral 回覆，各面板與勾選狀態可見於頻道，仍僅限虛構病例。用戶正在使用現行原型時，重啟會清除其記憶體資料。
