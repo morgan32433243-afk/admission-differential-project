@@ -6,7 +6,8 @@ def dispatch(event, gateway, **_):
     source = event.source
     if getattr(getattr(source, 'platform', None), 'value', '') != 'discord':
         return None
-    if (getattr(event, 'text', '') or '').strip() != '#腹痛測試':
+    text = (getattr(event, 'text', '') or '').strip()
+    if text not in ('#腹痛測試', '#腹痛總覽測試'):
         return None
     if not gateway._is_user_authorized(source):
         return None
@@ -23,9 +24,13 @@ def dispatch(event, gateway, **_):
     if not channel:
         return {'action':'skip', 'reason':'admission demo channel unavailable'}
     async def send_view():
-        from discord_prototype import IntakeView
-        view = IntakeView(int(owner))
-        await channel.send(view.heading(), view=view)
+        if text == '#腹痛總覽測試':
+            from overview_prototype import send_overview
+            await send_overview(channel, int(owner))
+        else:
+            from discord_prototype import IntakeView
+            view = IntakeView(int(owner))
+            await channel.send(view.heading(), view=view)
     asyncio.get_running_loop().create_task(send_view())
     return {'action':'skip', 'reason':'admission demo interaction'}
 

@@ -6,10 +6,12 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-08：使用者不滿意分頁，要求在 Discord 像 ECG Compass 攤開選項；定義 LQQOPERA 為 Location、Quality、Quantity/Time course、Onset、Precipitating、Exacerbating、Relieving、Accompanying。已完成總覽原型 `overview_prototype.py`，各區分訊息同時展示、症狀／病史／檢查三態切換，放射另列補充；`#腹痛總覽測試` 已部署，Clinical gateway 19:49 已重新連線。**尚未完成 Discord／iPhone 驗證。** 不同於 ephemeral 回覆，各面板與勾選狀態可見於頻道，仍僅限虛構病例。用戶正在使用現行原型時，重啟會清除其記憶體資料。
+
 - `admission-demo` 已在 `.hermes-clinical` gateway 安裝啟用；限定診斷阿丟狗 #general 及其討論串，入口 `@診斷阿丟狗 #腹痛測試`。gateway 2026-12-07 00:02 重啟並重新連上 Discord；email gateway 仍在運作。使用者已觸發並填寫虛構案例，但輸入與結果只存在互動記憶體或 ephemeral 訊息中，尚未取得完整端到端測試證據。
 - 使用者遇到儲存成功提示重複與正負答案衝突提示不明確；已更改為列出儲存欄位及具體衝突項目，11 項本機測試通過，Clinical gateway 重啟後程式變更已載入。重啟會清除尚在互動記憶體中的資料。
 - 主要待辦：iPhone 實測更新後提示、完整提交與 Claude／Codex 呼叫；完成結構化檢驗的單位／時間及合理性處理；確認羅盤分數與個別診斷關聯；Obsidian 筆記唯讀推薦；與現有服務的重疊負載測試。Claude 登入在獨立測試環境成功，gateway 啟動環境尚未確認。
-- 腹痛 LQQOPERA E 的使用者定義、模板內容與臨床正確性仍待審閱；僅限虛構案例，尚未臨床驗證。
+- 腹痛模板內容與臨床正確性仍待審閱；僅限虛構案例，尚未臨床驗證。E 的定義已於 2026-12-08 確認為加重因素。
 
 更新日期：2026-12-06  
 歷史狀態（部署前）：已建立腹痛原型、兩個受限 CLI 呼叫與 BISAP 橋接；Codex 與 Claude 均以合成案例呼叫成功。Discord 部署之後的現況請見上方「最新狀態」。
@@ -77,7 +79,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 待決事項
 
-1. 腹痛 LQQOPERA E 的確切定義與題目是否符合使用者習慣。
+1. 腹痛 LQQOPERA 的題目內容是否符合使用者習慣；E 定義已由使用者指定為加重因素。
 2. 英文輸出的長度、格式，以及是否同時顯示中文解釋。
 3. BISAP 以外的優先 Clinical Compass 工具、觸發條件及資料帶入方式。
 4. Medicine 筆記在 Discord 閱讀或 iPhone Obsidian 開啟的具體方式。
