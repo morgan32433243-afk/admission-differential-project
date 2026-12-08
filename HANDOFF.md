@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-08 20:05：使用者輸入 `#腹痛測試總覽` 與原入口字序不同，被送入舊 Hermes 對話，其 Codex 認證失敗且 Gemini fallback 回 404，故出現 API failed。已新增該寫法為總覽別名（原 `#腹痛總覽測試` 也保留），17 項本機測試通過，Clinical gateway 重啟並重新連線；實際 Discord 端尚待重試。未更動既有 Hermes 模型／認證，舊自由對話流程仍需獨立處理。
+
 2026-12-08：每次腹痛入口建立獨立 Discord 討論串的程式已完成；若 gateway 已由該訊息建立討論串則沿用，從既有討論串發起新的問診則在 #general 下另建。無法建立時顯示錯誤，不回退將問診貼到 #general。16 項本機測試通過；使用者同意重啟後，Clinical gateway 已於 20:02 重新連線。獨立討論串尚未在 Discord 實測，須確認建立討論串權限與實際手機體驗。
 
 2026-12-08 晚間：總覽新增「基本資料及生命徵象」固定區塊，顯示性別（病史記錄）、年齡、血壓、心率、呼吸、體溫與 SpO₂；數值仍由 Discord 表單輸入，同步摘要及畫面。15 項測試通過。使用者同意後已重啟 Clinical gateway，19:56 重新連線；Discord/iPhone 實測仍待做。

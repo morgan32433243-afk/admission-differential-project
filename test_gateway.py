@@ -61,4 +61,19 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
             result = plugin.dispatch(SimpleNamespace(source=source, text='#腹痛測試'), gateway)
         self.assertEqual(result['action'], 'skip')
 
+    async def test_overview_aliases_route_identically(self):
+        from enum import Enum
+        from unittest.mock import AsyncMock
+        class Platform(Enum): DISCORD = 'discord'
+        source = SimpleNamespace(platform=Platform.DISCORD, chat_id='124', parent_chat_id='123', user_id='456', message_id='124')
+        channel = SimpleNamespace()
+        client = SimpleNamespace(get_channel=lambda key: channel if key == 124 else None)
+        gateway = SimpleNamespace(_is_user_authorized=lambda src: True, adapters={Platform.DISCORD:SimpleNamespace(_client=client)})
+        with patch.dict(os.environ, {'ADMISSION_DEMO_CHANNEL_ID':'123','ADMISSION_DEMO_USER_ID':'456'}), patch('overview_prototype.send_overview', new_callable=AsyncMock) as send:
+            for text in ('#腹痛總覽測試', '#腹痛測試總覽'):
+                result = plugin.dispatch(SimpleNamespace(source=source, text=text), gateway)
+                self.assertEqual(result['action'], 'skip')
+            await asyncio.sleep(0.05)
+            self.assertEqual(send.await_count, 2)
+
 if __name__ == '__main__': unittest.main()

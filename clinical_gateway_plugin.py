@@ -12,7 +12,7 @@ def dispatch(event, gateway, **_):
     if getattr(getattr(source, 'platform', None), 'value', '') != 'discord':
         return None
     text = (getattr(event, 'text', '') or '').strip()
-    if text not in ('#腹痛測試', '#腹痛總覽測試'):
+    if text not in ('#腹痛測試', '#腹痛總覽測試', '#腹痛測試總覽'):
         return None
     if not gateway._is_user_authorized(source):
         return None
@@ -47,7 +47,7 @@ def dispatch(event, gateway, **_):
                 logger.exception('Could not create admission assessment thread')
                 await channel.send('無法建立腹痛評估討論串，請確認機器人的建立討論串權限後重試。')
                 return
-        if text == '#腹痛總覽測試':
+        if text in ('#腹痛總覽測試', '#腹痛測試總覽'):
             from overview_prototype import send_overview
             await send_overview(target, int(owner))
         else:
