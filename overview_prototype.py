@@ -1,10 +1,54 @@
 """Multi-message Discord overview for synthetic abdominal-pain cases."""
 import discord
 from intake import SECTIONS
-from discord_prototype import IntakeView
+from discord_prototype import IntakeView, MeasureModal
 
 TRISTATE = {'associated', 'history', 'exam'}
 PANELS = [section for section in SECTIONS if not section[0].endswith('_no')]
+
+class BasicsPanel(discord.ui.View):
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.message = None
+        select = discord.ui.Select(placeholder='選擇性別（病史記錄）', options=[
+            discord.SelectOption(label=value, value=value) for value in ('未知', '男性', '女性', '其他')
+        ], row=0)
+        async def choose_sex(interaction):
+            self.controller.case.set_sex(select.values[0])
+            await interaction.response.edit_message(content=self.heading(), view=self)
+        select.callback = choose_sex
+        self.add_item(select)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
+    def heading(self):
+        case = self.controller.case
+        def show(key):
+            record = case.measurements.get(key)
+            return f"{record['value']:g} {record['unit']}（{record['time']}）" if record else '未填'
+        return ('【基本資料及生命徵象｜虛構案例】\n'
+                f"性別：{case.demographics.get('sex', '未知')}｜年齡：{show('age')}\n"
+                f"收縮壓：{show('sbp')}｜舒張壓：{show('dbp')}\n"
+                f"心率：{show('hr')}｜呼吸頻率：{show('rr')}\n"
+                f"體溫：{show('temperature')}｜SpO₂：{show('spo2')}\n"
+                '選擇性別或點按鈕輸入數值；空白為未知。')
+
+    async def refresh_message(self, interaction):
+        if self.message:
+            await self.message.edit(content=self.heading(), view=self)
+
+    @discord.ui.button(label='輸入血壓、心率、呼吸', style=discord.ButtonStyle.primary, row=1)
+    async def vitals1(self, interaction, button):
+        await interaction.response.send_modal(MeasureModal(self.controller, 'vitals1', self.refresh_message))
+
+    @discord.ui.button(label='輸入年齡、體溫、血氧', style=discord.ButtonStyle.primary, row=1)
+    async def vitals2(self, interaction, button):
+        await interaction.response.send_modal(MeasureModal(self.controller, 'vitals2', self.refresh_message))
 
 class OptionButton(discord.ui.Button):
     def __init__(self, panel, option):
@@ -86,5 +130,8 @@ def make_overview(owner):
 async def send_overview(channel, owner):
     controller, panels = make_overview(owner)
     await channel.send('腹痛總覽｜僅供虛構案例。以下區塊可上下捲動，未填為未知。', view=controller)
+    basics = BasicsPanel(controller)
+    basics.message = await channel.send(basics.heading(), view=basics)
+    controller.after_measure_save = basics.refresh_message
     for panel in panels:
         await channel.send(panel.heading(), view=panel)

@@ -88,10 +88,11 @@ GROUPS = {
 }
 
 class MeasureModal(discord.ui.Modal):
-    def __init__(self, parent, group):
+    def __init__(self, parent, group, after_save=None):
         title, self.keys = GROUPS[group]
         super().__init__(title=title + '｜虛構病例', timeout=600)
         self.parent_view = parent
+        self.after_save = after_save or getattr(parent, 'after_measure_save', None)
         self.inputs = {}
         existing = parent.case.measurements
         for key in self.keys:
@@ -111,6 +112,8 @@ class MeasureModal(discord.ui.Modal):
             saved = [MEASURES[k][0] for k in self.inputs if self.parent_view.case.measurements.get(k)]
             message = '已儲存：' + '、'.join(saved) if saved else '本頁沒有輸入數值。'
             await interaction.response.send_message(message + ' 請回原問診畫面繼續，或點「查看摘要」。', ephemeral=True)
+            if self.after_save:
+                await self.after_save(interaction)
         except ValueError as exc:
             await interaction.response.send_message(str(exc) + '；未儲存本頁，請重新輸入。', ephemeral=True)
 

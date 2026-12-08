@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-08 晚間：總覽新增「基本資料及生命徵象」固定區塊，顯示性別（病史記錄）、年齡、血壓、心率、呼吸、體溫與 SpO₂；數值仍由 Discord 表單輸入，同步摘要及畫面。15 項測試通過。**尚待使用者確認重啟 Clinical gateway（會清除目前記憶體中的案例），因此目前執行中版本尚未載入該更新，Discord/iPhone 實測待做。**
+
 2026-12-08：使用者不滿意分頁，要求在 Discord 像 ECG Compass 攤開選項；定義 LQQOPERA 為 Location、Quality、Quantity/Time course、Onset、Precipitating、Exacerbating、Relieving、Accompanying。已完成總覽原型 `overview_prototype.py`，各區分訊息同時展示、症狀／病史／檢查三態切換，放射另列補充；`#腹痛總覽測試` 已部署，Clinical gateway 19:49 已重新連線。**尚未完成 Discord／iPhone 驗證。** 不同於 ephemeral 回覆，各面板與勾選狀態可見於頻道，仍僅限虛構病例。用戶正在使用現行原型時，重啟會清除其記憶體資料。
 
 - `admission-demo` 已在 `.hermes-clinical` gateway 安裝啟用；限定診斷阿丟狗 #general 及其討論串，入口 `@診斷阿丟狗 #腹痛測試`。gateway 2026-12-07 00:02 重啟並重新連上 Discord；email gateway 仍在運作。使用者已觸發並填寫虛構案例，但輸入與結果只存在互動記憶體或 ephemeral 訊息中，尚未取得完整端到端測試證據。

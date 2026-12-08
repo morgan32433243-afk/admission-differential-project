@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from overview_prototype import make_overview, send_overview, PANELS
+from overview_prototype import make_overview, send_overview, PANELS, BasicsPanel
 
 class OverviewTest(unittest.IsolatedAsyncioTestCase):
     async def test_shared_case_tristate_and_ownership(self):
@@ -35,9 +35,23 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         class Channel:
             async def send(self, message, view): sent.append((message, view))
         await send_overview(Channel(), 12)
-        self.assertEqual(len(sent), len(PANELS) + 1)
+        self.assertEqual(len(sent), len(PANELS) + 2)
         controller = sent[0][1]
         self.assertTrue(all(view.controller is controller for _, view in sent[1:]))
         for _, view in sent: view.stop()
+
+    async def test_basics_shows_saved_values_and_unknowns(self):
+        controller, panels = make_overview(12)
+        basics = BasicsPanel(controller)
+        self.assertIn('年齡：未填', basics.heading())
+        controller.case.set_sex('女性')
+        controller.case.set_measurements({'age':'55', 'spo2':'97'}, '10:00')
+        self.assertIn('女性', basics.heading())
+        self.assertIn('55 歲（10:00）', basics.heading())
+        self.assertIn('97 %（10:00）', basics.heading())
+        self.assertIn('性別（病史記錄）：女性', controller.case.summary())
+        basics.stop()
+        controller.stop()
+        for p in panels: p.stop()
 
 if __name__ == '__main__': unittest.main()

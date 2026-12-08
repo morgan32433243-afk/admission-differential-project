@@ -32,6 +32,12 @@ class Intake:
     selections: dict = field(default_factory=dict)
     values: dict = field(default_factory=dict)
     measurements: dict = field(default_factory=dict)
+    demographics: dict = field(default_factory=dict)
+
+    def set_sex(self, value):
+        if value not in ('未知', '男性', '女性', '其他'):
+            raise ValueError('無效選項')
+        self.demographics['sex'] = value
 
     def set_selection(self, key, values):
         section = next((s for s in SECTIONS if s[0] == key), None)
@@ -80,6 +86,7 @@ class Intake:
 
     def summary(self):
         lines = ["主訴：腹痛（虛構案例）", "未選項目為未知，不能視為陰性。"]
+        lines.append('性別（病史記錄）：' + self.demographics.get('sex', '未知'))
         for key, title, _ in SECTIONS:
             values = self.selections.get(key, [])
             lines.append(f"{title}：{'、'.join(values) if values else '未知／未詢問'}")
