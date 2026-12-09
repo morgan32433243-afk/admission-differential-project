@@ -76,9 +76,13 @@ class Details(discord.ui.Modal, title="腹痛：數值及補充（虛構案例�
         except ValueError as exc:
             await interaction.response.send_message(str(exc) + "，請重新開啟表單。", ephemeral=True)
             return
-        await interaction.response.send_message("已保存補充資料；可繼續選擇或查看摘要。", ephemeral=True)
+        await interaction.response.defer()
+        if getattr(self.parent_view, 'after_case_change', None):
+            await self.parent_view.after_case_change(interaction)
 
 GROUPS = {
+    'age':('年齡', ['age']),
+    'vitals_temperature':('體溫與血氧', ['temperature', 'spo2']),
     'vitals1':('生命徵象 1', ['sbp','dbp','hr','rr']),
     'vitals2':('基本資料及生命徵象 2', ['age','temperature','spo2']),
     'blood1':('血球與 BUN', ['wbc','hb','platelets','bun']),
@@ -102,16 +106,22 @@ class MeasureModal(discord.ui.Modal):
             self.inputs[key] = item
             self.add_item(item)
         times = {existing[k]['time'] for k in self.keys if existing.get(k)}
-        self.when = discord.ui.TextInput(label='採檢／測量時間（同頁共用）', required=False, max_length=80,
-            default=next(iter(times)) if len(times) == 1 and '未提供' not in times else None)
-        self.add_item(self.when)
+        self.when = None
+        if not group.startswith('blood'):
+            self.when = discord.ui.TextInput(label='採檢／測量時間（同頁共用）', required=False, max_length=80,
+                default=next(iter(times)) if len(times) == 1 and '未提供' not in times else None)
+            self.add_item(self.when)
 
     async def on_submit(self, interaction):
         try:
-            self.parent_view.case.set_measurements({k:str(v) for k,v in self.inputs.items()}, str(self.when))
-            saved = [MEASURES[k][0] for k in self.inputs if self.parent_view.case.measurements.get(k)]
-            message = '已儲存：' + '、'.join(saved) if saved else '本頁沒有輸入數值。'
-            await interaction.response.send_message(message + ' 請回原問診畫面繼續，或點「查看摘要」。', ephemeral=True)
+            previous = {k: self.parent_view.case.measurements.get(k) for k in self.inputs}
+            self.parent_view.case.set_measurements({k:str(v) for k,v in self.inputs.items()}, str(self.when) if self.when else '')
+            if self.when is None:
+                for key, old in previous.items():
+                    current = self.parent_view.case.measurements.get(key)
+                    if old and current and old['value'] == current['value']:
+                        current['time'] = old['time']
+            await interaction.response.defer()
             if self.after_save:
                 await self.after_save(interaction)
         except ValueError as exc:

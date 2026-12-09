@@ -71,7 +71,7 @@ class Intake:
         self.measurements.update(clean)
 
     def set_values(self, values):
-        allowed = {"pain", "duration", "vitals", "labs", "other"}
+        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "personal_history", "tocc", "exam_notes", "imaging"}
         if not set(values).issubset(allowed):
             raise ValueError("無效欄位")
         pain = values.get("pain", "").strip()
@@ -85,15 +85,46 @@ class Intake:
         self.values.update({k: v.strip() for k, v in values.items()})
 
     def summary(self):
-        lines = ["主訴：腹痛（虛構案例）", "未選項目為未知，不能視為陰性。"]
-        lines.append('性別（病史記錄）：' + self.demographics.get('sex', '未知'))
-        for key, title, _ in SECTIONS:
-            values = self.selections.get(key, [])
-            lines.append(f"{title}：{'、'.join(values) if values else '未知／未詢問'}")
-        for key, title in [("pain", "Q｜疼痛程度（0–10）"), ("duration", "發作時間／病程"), ("vitals", "生命徵象及單位"), ("labs", "檢驗／影像及時間"), ("other", "其他補充及明確陰性")]:
-            lines.append(f"{title}：{self.values.get(key) or '未知／未提供'}")
-        lines.append('結構化生命徵象與檢驗（空白為未知；單位需確認）：')
-        for key, record in self.measurements.items():
-            if record:
-                lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}（時間：{record['time']}）")
+        lines = ["【基本資料與主訴】", "主訴：腹痛（虛構案例）",
+                 "性別（病史記錄）：" + self.demographics.get('sex', '未知')]
+        def measure(keys):
+            for key in keys:
+                record = self.measurements.get(key)
+                if record:
+                    lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}（時間：{record['time']}）")
+        def value(key, label):
+            lines.append(f"{label}：{self.values.get(key) or '未知／未提供'}")
+        def section(key):
+            _, title, _ = next(s for s in SECTIONS if s[0] == key)
+            yes = self.selections.get(key, [])
+            no = self.selections.get(key + '_no', [])
+            lines.append(f"{title}：{'、'.join(yes) if yes else '未知／未詢問'}")
+            if no:
+                negative_title = next((t for k, t, _ in SECTIONS if k == key + '_no'), title + '明確陰性')
+                lines.append(f"{negative_title}：{'、'.join(no)}")
+        measure(['age'])
+        lines.append("【Present illness】")
+        for key in ('location', 'quality', 'onset', 'course', 'precipitating', 'exacerbating', 'relieving', 'radiation', 'associated'):
+            section(key)
+        value('pain', 'Q｜疼痛程度（0–10）')
+        value('duration', '發作時間／病程')
+        value('other', '其他補充及明確陰性')
+        lines.append('【疾病史】')
+        section('history')
+        value('disease_history', '疾病、手術、用藥、過敏補充')
+        lines.append('【個人病史】')
+        value('personal_history', '個人病史')
+        lines.append('【TOCC】')
+        value('tocc', '旅遊、職業、接觸、群聚')
+        lines.append('【理學檢查與生命徵象】')
+        section('exam')
+        value('exam_notes', '理學檢查補充')
+        measure(['sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2'])
+        value('vitals', '生命徵象補充')
+        lines.append('【抽血與其他檢驗】')
+        measure([k for k in MEASURES if k not in ('age', 'sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2')])
+        value('labs', '檢驗／影像及時間（原補充欄）')
+        lines.append('【影像檢查】')
+        value('imaging', '影像種類、時間及結果')
+        lines.append('未填項目為未知，不能視為陰性。')
         return "\n".join(lines)

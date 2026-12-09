@@ -2,9 +2,20 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
+from intake import MEASURES
+import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
 PANELS = [section for section in SECTIONS if not section[0].endswith('_no')]
+
+def case_overview(case):
+    """Compact, bounded display; the full review remains available separately."""
+    full = case.summary().splitlines()
+    lines = ['【目前個案｜虛構案例】']
+    lines.extend(line for line in full if '未知／未' not in line and line != '未填項目為未知，不能視為陰性。')
+    lines.append('未列項目為未知；完整內容請點「查看摘要」。修改資料後須重新查看摘要。')
+    result = '\n'.join(lines)
+    return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'
 
 class BasicsPanel(discord.ui.View):
     def __init__(self, controller):
@@ -17,6 +28,7 @@ class BasicsPanel(discord.ui.View):
         async def choose_sex(interaction):
             self.controller.case.set_sex(select.values[0])
             await interaction.response.edit_message(content=self.heading(), view=self)
+            await self.controller.after_case_change(interaction)
         select.callback = choose_sex
         self.add_item(select)
 
@@ -31,24 +43,18 @@ class BasicsPanel(discord.ui.View):
         def show(key):
             record = case.measurements.get(key)
             return f"{record['value']:g} {record['unit']}（{record['time']}）" if record else '未填'
-        return ('【基本資料及生命徵象｜虛構案例】\n'
+        return ('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
                 f"性別：{case.demographics.get('sex', '未知')}｜年齡：{show('age')}\n"
-                f"收縮壓：{show('sbp')}｜舒張壓：{show('dbp')}\n"
-                f"心率：{show('hr')}｜呼吸頻率：{show('rr')}\n"
-                f"體溫：{show('temperature')}｜SpO₂：{show('spo2')}\n"
-                '選擇性別或點按鈕輸入數值；空白為未知。')
+                '選擇性別或輸入年齡；空白為未知。')
 
     async def refresh_message(self, interaction):
         if self.message:
             await self.message.edit(content=self.heading(), view=self)
+        await self.controller.after_case_change(interaction)
 
-    @discord.ui.button(label='輸入血壓、心率、呼吸', style=discord.ButtonStyle.primary, row=1)
-    async def vitals1(self, interaction, button):
-        await interaction.response.send_modal(MeasureModal(self.controller, 'vitals1', self.refresh_message))
-
-    @discord.ui.button(label='輸入年齡、體溫、血氧', style=discord.ButtonStyle.primary, row=1)
-    async def vitals2(self, interaction, button):
-        await interaction.response.send_modal(MeasureModal(self.controller, 'vitals2', self.refresh_message))
+    @discord.ui.button(label='輸入年齡', style=discord.ButtonStyle.primary, row=1)
+    async def age(self, interaction, button):
+        await interaction.response.send_modal(MeasureModal(self.controller, 'age', self.refresh_message))
 
 class OptionButton(discord.ui.Button):
     def __init__(self, panel, option):
@@ -97,6 +103,7 @@ class OptionButton(discord.ui.Button):
         for button in self.panel.children:
             button.refresh()
         await interaction.response.edit_message(view=self.panel)
+        await self.panel.controller.after_case_change(interaction)
 
 class Panel(discord.ui.View):
     def __init__(self, controller, section):
@@ -119,6 +126,13 @@ class Panel(discord.ui.View):
 
 def make_overview(owner):
     controller = IntakeView(owner)
+    controller.overview_message = None
+    controller.overview_lock = asyncio.Lock()
+    async def refresh_overview(interaction):
+        if controller.overview_message:
+            async with controller.overview_lock:
+                await controller.overview_message.edit(content=case_overview(controller.case))
+    controller.after_case_change = refresh_overview
     # Keep the existing laboratory, summary, model and calculator controls.
     for item in list(controller.children):
         if isinstance(item, discord.ui.Select) and item.row == 0:
@@ -127,11 +141,78 @@ def make_overview(owner):
             controller.remove_item(item)
     return controller, [Panel(controller, section) for section in PANELS]
 
+class NotesModal(discord.ui.Modal):
+    def __init__(self, controller, title, fields):
+        super().__init__(title=title + '｜虛構案例', timeout=600)
+        self.controller = controller
+        self.fields = {}
+        for key, label in fields:
+            item = discord.ui.TextInput(label=label, required=False, style=discord.TextStyle.paragraph,
+                                        max_length=500, default=controller.case.values.get(key) or None)
+            self.fields[key] = item
+            self.add_item(item)
+
+    async def on_submit(self, interaction):
+        try:
+            self.controller.case.set_values({k: str(v) for k, v in self.fields.items()})
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc) + '；未儲存，請重新輸入。', ephemeral=True)
+            return
+        await interaction.response.defer()
+        await self.controller.after_case_change(interaction)
+
+class NotesPanel(discord.ui.View):
+    def __init__(self, controller, title, fields):
+        super().__init__(timeout=1800)
+        self.controller, self.title, self.fields = controller, title, fields
+        button = discord.ui.Button(label='輸入／修改' + title, style=discord.ButtonStyle.primary)
+        async def open_modal(interaction):
+            await interaction.response.send_modal(NotesModal(controller, title, fields))
+        button.callback = open_modal
+        self.add_item(button)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
+class MeasurePanel(discord.ui.View):
+    def __init__(self, controller, groups):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        for key, label in groups:
+            button = discord.ui.Button(label=label, style=discord.ButtonStyle.primary)
+            async def open_modal(interaction, group=key):
+                await interaction.response.send_modal(MeasureModal(controller, group))
+            button.callback = open_modal
+            self.add_item(button)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
 async def send_overview(channel, owner):
     controller, panels = make_overview(owner)
-    await channel.send('腹痛總覽｜僅供虛構案例。以下區塊可上下捲動，未填為未知。', view=controller)
+    controller.overview_message = await channel.send(case_overview(controller.case))
     basics = BasicsPanel(controller)
     basics.message = await channel.send(basics.heading(), view=basics)
     controller.after_measure_save = basics.refresh_message
+    async def notes(title, fields):
+        await channel.send('【' + title + '】空白為未知，可輸入明確陰性。', view=NotesPanel(controller, title, fields))
     for panel in panels:
+        if panel.key == 'location':
+            await notes('Present illness 補充', [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('other', '其他補充及明確陰性')])
+        elif panel.key == 'history':
+            await notes('疾病史', [('disease_history', '疾病、手術、用藥與過敏')])
+        elif panel.key == 'exam':
+            await notes('個人病史', [('personal_history', '個人病史及生活習慣')])
+            await notes('TOCC', [('tocc', '旅遊、職業、接觸與群聚')])
+            await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
+            await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         await channel.send(panel.heading(), view=panel)
+    await channel.send('【抽血與其他檢驗】請選擇檢驗組別。', view=MeasurePanel(controller, [('blood1', '血球與 BUN'), ('blood2', '腎功能與電解質'), ('blood3', '肝膽檢驗'), ('blood4', '其他檢驗')]))
+    await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
+    await channel.send('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。', view=controller)

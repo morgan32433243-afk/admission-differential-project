@@ -1,8 +1,22 @@
 import unittest
 from types import SimpleNamespace
-from overview_prototype import make_overview, send_overview, PANELS, BasicsPanel
+from overview_prototype import make_overview, send_overview, PANELS, BasicsPanel, case_overview
+from intake import Intake
 
 class OverviewTest(unittest.IsolatedAsyncioTestCase):
+    async def test_compact_summary_distinguishes_yes_no_and_unknown(self):
+        case = Intake()
+        case.set_selection('associated', ['發燒'])
+        case.set_selection('associated_no', ['嘔吐'])
+        case.set_values({'other': '補充資料'})
+        case.set_measurements({'hr': '100'}, '10:00')
+        summary = case_overview(case)
+        self.assertIn('A｜伴隨症狀：發燒', summary)
+        self.assertIn('明確否認：伴隨症狀：嘔吐', summary)
+        self.assertIn('未列項目為未知', summary)
+        self.assertIn('心率：100 次/min（時間：10:00）', summary)
+        self.assertIn('補充資料', summary)
+
     async def test_shared_case_tristate_and_ownership(self):
         controller, panels = make_overview(12)
         panel = next(p for p in panels if p.key == 'associated')
@@ -33,12 +47,15 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
     async def test_send_all_panels_with_one_shared_case(self):
         sent = []
         class Channel:
-            async def send(self, message, view): sent.append((message, view))
+            async def send(self, message, view=None): sent.append((message, view))
         await send_overview(Channel(), 12)
-        self.assertEqual(len(sent), len(PANELS) + 2)
-        controller = sent[0][1]
-        self.assertTrue(all(view.controller is controller for _, view in sent[1:]))
-        for _, view in sent: view.stop()
+        controller = sent[-1][1]
+        self.assertTrue(all(view.controller is controller for _, view in sent[1:-1]))
+        labels = [message for message, _ in sent[1:]]
+        self.assertLess(next(i for i, v in enumerate(labels) if 'TOCC' in v), next(i for i, v in enumerate(labels) if '抽血與其他檢驗' in v))
+        self.assertLess(next(i for i, v in enumerate(labels) if '抽血與其他檢驗' in v), next(i for i, v in enumerate(labels) if '影像檢查' in v))
+        for _, view in sent:
+            if view: view.stop()
 
     async def test_basics_shows_saved_values_and_unknowns(self):
         controller, panels = make_overview(12)
@@ -48,7 +65,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller.case.set_measurements({'age':'55', 'spo2':'97'}, '10:00')
         self.assertIn('女性', basics.heading())
         self.assertIn('55 歲（10:00）', basics.heading())
-        self.assertIn('97 %（10:00）', basics.heading())
+        self.assertIn('97 %（時間：10:00）', controller.case.summary())
         self.assertIn('性別（病史記錄）：女性', controller.case.summary())
         basics.stop()
         controller.stop()

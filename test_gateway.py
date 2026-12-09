@@ -70,10 +70,10 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         client = SimpleNamespace(get_channel=lambda key: channel if key == 124 else None)
         gateway = SimpleNamespace(_is_user_authorized=lambda src: True, adapters={Platform.DISCORD:SimpleNamespace(_client=client)})
         with patch.dict(os.environ, {'ADMISSION_DEMO_CHANNEL_ID':'123','ADMISSION_DEMO_USER_ID':'456'}), patch('overview_prototype.send_overview', new_callable=AsyncMock) as send:
-            for text in ('#腹痛總覽測試', '#腹痛測試總覽'):
+            for text in ('#腹痛總覽測試', '#腹痛測試總覽', '腹痛總覽測試', '腹痛測試總覽'):
                 result = plugin.dispatch(SimpleNamespace(source=source, text=text), gateway)
                 self.assertEqual(result['action'], 'skip')
             await asyncio.sleep(0.05)
-            self.assertEqual(send.await_count, 2)
+            self.assertEqual(send.await_count, 4)
 
 if __name__ == '__main__': unittest.main()
