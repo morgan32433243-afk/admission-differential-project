@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-15（Codex）：依使用者明確要求準備首次真實寄信，先將本機設定切換為「僅寄一封至使用者指定 Gmail 的預覽」，主旨維持 `new pa`；資料以完成鑑別的虛構問診摘要為準。以持久化預覽名額避免多次寄送；提交結果不明時不自動重試。62 項 pytest 通過（5 項子測試），均為 dry-run 或模擬；尚未實際寄信。新程式尚未載入 gateway，重啟需再次取得使用者同意且會清除現有互動記憶體；因此目前案例需重新建立。預覽供使用者確認後，才處理寄到醫院信箱的設定。
+
 2026-12-15 22:05（Codex）：經使用者同意重啟 Clinical gateway，以載入 `codex/email-flow` 的 dry-run 寄信功能；重啟前程序檢查未見 `claude -p` 或 `codex exec`，最近記錄的 admission demo interaction 為 21:50。22:05:03 Discord 已重新連線，重啟後日誌未見新的 ERROR 或 Traceback。尚未 Discord／iPhone 實測，真實寄信仍被程式禁止，首次實際寄信須另經使用者明確同意。
 
 2026-12-15（Codex，`codex/email-flow`）：新增虛構案例問診摘要與模型鑑別的自動寄信流程，使用既有 medmail 的 Mail.app adapter，不修改原專案。收件人與設定只存本機未追蹤的 `email_local.json`；主旨 `new pa`、自動觸發，固定 dry-run，**真實寄信還有程式層禁止，必須經使用者明確同意後另行啟用及實測**。模型執行後若摘要變更則不寄；檢查疑似識別資訊；送出前持久化摘要雜湊以防重複，Mail.app 提交狀態不明時停止自動重試並提示檢查。相同摘要即使屬不同虛構案例也會被視為重複，需確認此取捨；雜湊無法證明資料不具識別性，基本規則亦不能保證偵測所有識別資訊。寄送前的設定錯誤可按鈕重試。測試 61 項通過（另有 5 項子測試），Discord 套件有 audioop 棄用警告；均為 dry-run 或模擬。**未重啟 Clinical gateway、未部署、未實際寄信；Discord／iPhone、Mail.app 寄送與醫院端收信均待驗證。** 重新啟動需先徵求使用者同意，確認沒有模型工作並檢查最新互動；重啟會清除進行中的問診。

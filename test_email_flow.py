@@ -38,10 +38,22 @@ class EmailFlowTest(unittest.TestCase):
         self.assertEqual(ef.draft_and_send(SNAPSHOT, SECTIONS, 'codex', state, self.cfg, Adapter()), 'dry_run')
         self.assertEqual(state, {})
 
-    def test_live_setting_cannot_be_enabled_without_approval(self):
+    def test_live_setting_requires_preview_mode_and_matching_recipient(self):
         config = json.loads(self.cfg.read_text()); config['dry_run'] = False
         self.cfg.write_text(json.dumps(config))
         with self.assertRaises(ef.EmailError): ef.load_config(self.cfg)
+        config['mode'] = 'preview_once'; config['preview_recipient'] = 'other@example.org'
+        self.cfg.write_text(json.dumps(config))
+        with self.assertRaises(ef.EmailError): ef.load_config(self.cfg)
+        config['preview_recipient'] = config['recipient']; self.cfg.write_text(json.dumps(config))
+        self.assertEqual(ef.load_config(self.cfg)['mode'], 'preview_once')
+
+    def test_preview_slot_only_once_even_after_restart(self):
+        ledger = Path(self.tmp.name) / 'preview.sqlite3'
+        with patch.object(ef, 'LEDGER', ledger):
+            ef.reserve_delivery('first', preview_once=True)
+            with self.assertRaises(ef.EmailError):
+                ef.reserve_delivery('different', preview_once=True)
 
     def test_success_duplicate_and_uncertain_fail_closed(self):
         config = {'recipient':'test@example.org','subject':'new pa','auto_send':True,'dry_run':False}

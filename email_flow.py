@@ -58,21 +58,23 @@ def load_config(path: Path = LOCAL_CONFIG) -> dict:
             raise ValueError('recipient')
         if config.get('auto_send') is not True or config.get('subject') != 'new pa':
             raise ValueError('config')
-        if config.get('dry_run') is not True:  # first real send requires explicit user authorization and code/config change
-            raise ValueError('live disabled')
+        if config.get('dry_run') is not True and (config.get('mode') != 'preview_once' or recipient != config.get('preview_recipient')):
+            raise ValueError('only the approved one-time preview is enabled')
         return config
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         raise EmailError('寄信設定無效，或真實寄送尚未經核准；問診資料仍保留。') from None
 
-def reserve_delivery(digest: str) -> None:
+def reserve_delivery(digest: str, preview_once: bool = False) -> None:
     """Persist an opaque fingerprint before hand-off, including across process restarts."""
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(LEDGER, timeout=10) as db:
         db.execute('CREATE TABLE IF NOT EXISTS deliveries (fingerprint TEXT PRIMARY KEY, status TEXT NOT NULL)')
         try:
+            if preview_once:
+                db.execute('INSERT INTO deliveries VALUES (?, ?)', ('one_time_preview', 'uncertain'))
             db.execute('INSERT INTO deliveries VALUES (?, ?)', (digest, 'uncertain'))
         except sqlite3.IntegrityError:
-            raise EmailError('此摘要已提交或寄送結果不明，為避免重複不再寄送；請先確認 Mail.app。') from None
+            raise EmailError('預覽已提交或寄送結果不明，為避免重複不再寄送；請先確認 Mail.app。') from None
 
 def mark_submitted(digest: str) -> None:
     with sqlite3.connect(LEDGER, timeout=10) as db:
@@ -90,7 +92,7 @@ def draft_and_send(snapshot: str, sections: dict, engine: str, state: dict, conf
         raise EmailError('此摘要已提交或寄送結果不明，為避免重複不再寄送；請先確認 Mail.app。')
     if config['dry_run']:
         return 'dry_run'
-    # Unreachable until a separately reviewed live-send enablement is approved.
+    # The approved live mode is restricted to a single preview; later delivery requires review.
     if str(WORKFLOW) not in sys.path:
         sys.path.insert(0, str(WORKFLOW))
     from medmail.mail import MacOSMailAdapter
@@ -103,7 +105,7 @@ def draft_and_send(snapshot: str, sections: dict, engine: str, state: dict, conf
         html_path = Path(tmp) / 'report.html'
         markdown_path.write_text(body, encoding='utf-8')
         html_path.write_text('<!doctype html><meta charset="utf-8"><pre>' + html.escape(body) + '</pre>', encoding='utf-8')
-        reserve_delivery(digest)
+        reserve_delivery(digest, preview_once=config.get('mode') == 'preview_once')
         state[digest] = 'uncertain'
         try:
             (adapter or MacOSMailAdapter()).send(recipient=config['recipient'], sender=sender, subject=config['subject'],
