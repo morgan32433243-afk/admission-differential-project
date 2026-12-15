@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES, DEFAULT_NONE
+from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -238,6 +238,63 @@ class DefaultNonePanel(discord.ui.View):
             return False
         return True
 
+class SocialModal(discord.ui.Modal):
+    def __init__(self, panel, key, choice, prompt, required):
+        super().__init__(title=SOCIAL[key][0] + '｜虛構案例', timeout=600)
+        self.panel, self.key, self.choice = panel, key, choice
+        self.detail = discord.ui.TextInput(label=prompt[:45], required=required, max_length=200)
+        self.add_item(self.detail)
+
+    async def on_submit(self, interaction):
+        try:
+            self.panel.controller.case.set_social(self.key, self.choice, str(self.detail))
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc) + '；未儲存。', ephemeral=True)
+            return
+        self.panel.rebuild()
+        await interaction.response.edit_message(content=self.panel.heading(), view=self.panel)
+        await self.panel.controller.after_case_change(interaction)
+
+class SocialPanel(discord.ui.View):
+    """Alcohol／Betel nut／Cigarette／Substance use 各一個下拉選單。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.rebuild()
+
+    def rebuild(self):
+        self.clear_items()
+        case = self.controller.case
+        for row, (key, (title, options)) in enumerate(SOCIAL.items()):
+            current = case.social.get(key, {}).get('choice', 'unknown')
+            choices = [('unknown', None, False)] + options + [SOCIAL_OTHER]
+            menu = discord.ui.Select(placeholder=title, row=row, options=[
+                discord.SelectOption(label=f"{title}: {'未詢問' if c == 'unknown' else c}", value=c, default=c == current)
+                for c, _, _ in choices])
+            async def chosen(interaction, key=key, menu=menu, choices=choices):
+                choice = menu.values[0]
+                _, prompt, required = next(c for c in choices if c[0] == choice)
+                if prompt:
+                    await interaction.response.send_modal(SocialModal(self, key, choice, prompt, required))
+                    return
+                self.controller.case.set_social(key, choice)
+                self.rebuild()
+                await interaction.response.edit_message(content=self.heading(), view=self)
+                await self.controller.after_case_change(interaction)
+            menu.callback = chosen
+            self.add_item(menu)
+
+    def heading(self):
+        case = self.controller.case
+        return '\n'.join(['【個人病史｜ABC + Substance use】從下拉選單點選；未選為未知。']
+                         + [case.social_line(key) for key in SOCIAL])
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
 class MeasurePanel(discord.ui.View):
     def __init__(self, controller, groups):
         super().__init__(timeout=1800)
@@ -271,7 +328,9 @@ async def send_overview(channel, owner):
             default_none = DefaultNonePanel(controller)
             await channel.send(default_none.heading(), view=default_none)
         elif panel.key == 'exam':
-            await notes('個人病史', [('personal_history', '個人病史及生活習慣')])
+            social = SocialPanel(controller)
+            await channel.send(social.heading(), view=social)
+            await notes('其他個人病史補充', [('personal_history', '其他個人病史及生活習慣')])
             await notes('TOCC', [('tocc', '旅遊、職業、接觸與群聚')])
             await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])

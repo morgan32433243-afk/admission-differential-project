@@ -33,12 +33,52 @@ MEASURES = {
 # 預設為「無」；使用者點選後輸入內容才改為「有」。
 DEFAULT_NONE = {'surgery': '手術史', 'medication': '用藥', 'allergy': '過敏'}
 
+# 個人病史 ABC + Substance use。value: (選項, 需補充時的提示, 補充是否必填)
+SOCIAL = {
+    'alcohol': ('Alcohol', [('denied', None, False), ('social drinking', None, False), ('regular drinking', None, False),
+                            ('heavy drinking', '量（選填，例如 每天 1 瓶米酒）', False), ('quit', '戒幾年（例如 5）', True)]),
+    'betel': ('Betel nut', [('denied', None, False), ('current chewing', '量（選填）', False), ('quit', '戒幾年（例如 5）', True)]),
+    'cigarette': ('Cigarette', [('denied', None, False), ('current smoker', '量（選填，例如 1 PPD × 30 years）', False),
+                                ('quit', '戒幾年（例如 5）', True)]),
+    'substance': ('Substance use', [('denied', None, False), ('current use', '物質種類（必填）', True),
+                                    ('quit', '物質及戒幾年（例如 amphetamine, 3）', True)]),
+}
+SOCIAL_OTHER = ('other', '內容（必填）', True)
+
+def social_text(choice, detail):
+    """quit + 數字 → quit for N years；其他補充放括號；other 直接用輸入內容。"""
+    detail = (detail or '').strip()
+    if choice == 'other':
+        return detail
+    if choice == 'quit' and detail:
+        return f'quit for {detail} years' if detail.replace('.', '', 1).isdigit() else f'quit ({detail})'
+    return f'{choice} ({detail})' if detail else choice
+
 @dataclass
 class Intake:
     selections: dict = field(default_factory=dict)
     values: dict = field(default_factory=dict)
     measurements: dict = field(default_factory=dict)
     demographics: dict = field(default_factory=dict)
+    social: dict = field(default_factory=dict)
+
+    def set_social(self, key, choice, detail=''):
+        if key not in SOCIAL:
+            raise ValueError('無效欄位')
+        if choice == 'unknown':
+            self.social.pop(key, None)
+            return
+        options = {o[0]: o for o in SOCIAL[key][1] + [SOCIAL_OTHER]}
+        if choice not in options:
+            raise ValueError('無效選項')
+        if options[choice][2] and not (detail or '').strip():
+            raise ValueError(f'{SOCIAL[key][0]}：{options[choice][1]}')
+        self.social[key] = {'choice': choice, 'detail': (detail or '').strip()}
+
+    def social_line(self, key):
+        record = self.social.get(key)
+        text = social_text(record['choice'], record['detail']) if record else '未知／未詢問'
+        return f'{SOCIAL[key][0]}: {text}'
 
     def set_sex(self, value):
         if value not in ('未知', '男性', '女性', '其他'):
@@ -128,7 +168,8 @@ class Intake:
                 detail = '有腹部手術（細節未填）'
             lines.append(f"{label}：{detail or '無'}")
         lines.append('【個人病史】')
-        value('personal_history', '個人病史')
+        lines.extend(self.social_line(key) for key in SOCIAL)
+        value('personal_history', '其他個人病史及生活習慣')
         lines.append('【TOCC】')
         value('tocc', '旅遊、職業、接觸、群聚')
         lines.append('【理學檢查與生命徵象】')

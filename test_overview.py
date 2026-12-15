@@ -98,4 +98,27 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
+    async def test_social_panel_selects_and_modal(self):
+        from overview_prototype import SocialPanel, SocialModal
+        controller, panels = make_overview(12)
+        panel = SocialPanel(controller)
+        self.assertEqual(len(panel.children), 4)
+        self.assertTrue(all(len(m.options) <= 25 for m in panel.children))
+        opened = []
+        class Response:
+            async def send_modal(self, modal): opened.append(modal)
+            async def edit_message(self, **kwargs): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        alcohol = panel.children[0]
+        alcohol._values = ['social drinking']
+        await alcohol.callback(interaction)
+        self.assertIn('Alcohol: social drinking', panel.heading())
+        self.assertIn('Alcohol: social drinking', case_overview(controller.case))
+        cigarette = panel.children[2]
+        cigarette._values = ['quit']
+        await cigarette.callback(interaction)
+        self.assertIsInstance(opened[0], SocialModal)
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
 if __name__ == '__main__': unittest.main()

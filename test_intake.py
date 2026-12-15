@@ -70,5 +70,22 @@ class IntakeTest(unittest.TestCase):
         case.set_selection('history', ['腹部手術'])
         self.assertIn('手術史：有腹部手術（細節未填）', case.summary())
 
+    def test_social_history_abc_substance(self):
+        case = Intake()
+        self.assertIn('Alcohol: 未知／未詢問', case.summary())
+        case.set_social('alcohol', 'quit', '5')
+        case.set_social('betel', 'denied')
+        case.set_social('cigarette', 'current smoker', '1 PPD × 30 years')
+        case.set_social('substance', 'other', 'occasional cannabis')
+        text = case.summary()
+        for line in ('Alcohol: quit for 5 years', 'Betel nut: denied',
+                     'Cigarette: current smoker (1 PPD × 30 years)', 'Substance use: occasional cannabis'):
+            self.assertIn(line, text)
+        with self.assertRaises(ValueError):
+            case.set_social('alcohol', 'quit', '')
+        self.assertIn('Alcohol: quit for 5 years', case.summary())
+        case.set_social('alcohol', 'unknown')
+        self.assertIn('Alcohol: 未知／未詢問', case.summary())
+
 if __name__ == "__main__":
     unittest.main()
