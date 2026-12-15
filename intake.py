@@ -33,7 +33,7 @@ MEASURES = {
 # 預設為「無」；使用者點選後輸入內容才改為「有」。
 DEFAULT_NONE = {'surgery': '手術史', 'medication': '用藥', 'allergy': '過敏'}
 
-# 個人病史 ABC + Substance use。value: (選項, 需補充時的提示, 補充是否必填)
+# 個人病史 ABC + Substance use，預設 denied（同手術／用藥／過敏）。value: (選項, 需補充時的提示, 補充是否必填)
 SOCIAL = {
     'alcohol': ('Alcohol', [('denied', None, False), ('social drinking', None, False), ('regular drinking', None, False),
                             ('heavy drinking', '量（選填，例如 每天 1 瓶米酒）', False), ('quit', '戒幾年（例如 5）', True)]),
@@ -65,19 +65,19 @@ class Intake:
     def set_social(self, key, choice, detail=''):
         if key not in SOCIAL:
             raise ValueError('無效欄位')
-        if choice == 'unknown':
-            self.social.pop(key, None)
-            return
         options = {o[0]: o for o in SOCIAL[key][1] + [SOCIAL_OTHER]}
         if choice not in options:
             raise ValueError('無效選項')
+        if choice == 'denied':
+            self.social.pop(key, None)
+            return
         if options[choice][2] and not (detail or '').strip():
             raise ValueError(f'{SOCIAL[key][0]}：{options[choice][1]}')
         self.social[key] = {'choice': choice, 'detail': (detail or '').strip()}
 
     def social_line(self, key):
         record = self.social.get(key)
-        text = social_text(record['choice'], record['detail']) if record else '未知／未詢問'
+        text = social_text(record['choice'], record['detail']) if record else 'denied'
         return f'{SOCIAL[key][0]}: {text}'
 
     def set_sex(self, value):

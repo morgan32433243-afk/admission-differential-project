@@ -266,10 +266,10 @@ class SocialPanel(discord.ui.View):
         self.clear_items()
         case = self.controller.case
         for row, (key, (title, options)) in enumerate(SOCIAL.items()):
-            current = case.social.get(key, {}).get('choice', 'unknown')
-            choices = [('unknown', None, False)] + options + [SOCIAL_OTHER]
+            current = case.social.get(key, {}).get('choice', 'denied')
+            choices = options + [SOCIAL_OTHER]
             menu = discord.ui.Select(placeholder=title, row=row, options=[
-                discord.SelectOption(label=f"{title}: {'未詢問' if c == 'unknown' else c}", value=c, default=c == current)
+                discord.SelectOption(label=f"{title}: {c}", value=c, default=c == current)
                 for c, _, _ in choices])
             async def chosen(interaction, key=key, menu=menu, choices=choices):
                 choice = menu.values[0]
@@ -286,7 +286,7 @@ class SocialPanel(discord.ui.View):
 
     def heading(self):
         case = self.controller.case
-        return '\n'.join(['【個人病史｜ABC + Substance use】從下拉選單點選；未選為未知。']
+        return '\n'.join(['【個人病史｜ABC + Substance use】預設 denied；有的話從下拉選單改選。']
                          + [case.social_line(key) for key in SOCIAL])
 
     async def interaction_check(self, interaction):

@@ -103,6 +103,11 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller, panels = make_overview(12)
         panel = SocialPanel(controller)
         self.assertEqual(len(panel.children), 4)
+        self.assertIn('Substance use: denied', panel.heading())
+        self.assertIn('Alcohol: denied', case_overview(controller.case))
+        for menu in panel.children:
+            self.assertNotIn('unknown', [o.value for o in menu.options])
+            self.assertEqual([o.value for o in menu.options if o.default], ['denied'])
         self.assertTrue(all(len(m.options) <= 25 for m in panel.children))
         opened = []
         class Response:
