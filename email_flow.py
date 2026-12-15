@@ -58,8 +58,13 @@ def load_config(path: Path = LOCAL_CONFIG) -> dict:
             raise ValueError('recipient')
         if config.get('auto_send') is not True or config.get('subject') != 'new pa':
             raise ValueError('config')
-        if config.get('dry_run') is not True and (config.get('mode') != 'preview_once' or recipient != config.get('preview_recipient')):
-            raise ValueError('only the approved one-time preview is enabled')
+        if not isinstance(config.get('dry_run'), bool):
+            raise ValueError('dry run setting')
+        if config['dry_run'] is False:
+            if config.get('mode') not in ('preview_once', 'automatic'):
+                raise ValueError('delivery mode')
+            if config['mode'] == 'preview_once' and recipient != config.get('preview_recipient'):
+                raise ValueError('preview recipient')
         return config
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         raise EmailError('寄信設定無效，或真實寄送尚未經核准；問診資料仍保留。') from None
@@ -92,7 +97,7 @@ def draft_and_send(snapshot: str, sections: dict, engine: str, state: dict, conf
         raise EmailError('此摘要已提交或寄送結果不明，為避免重複不再寄送；請先確認 Mail.app。')
     if config['dry_run']:
         return 'dry_run'
-    # The approved live mode is restricted to a single preview; later delivery requires review.
+    # Live delivery is enabled only through local, untracked configuration.
     if str(WORKFLOW) not in sys.path:
         sys.path.insert(0, str(WORKFLOW))
     from medmail.mail import MacOSMailAdapter

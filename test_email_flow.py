@@ -47,6 +47,8 @@ class EmailFlowTest(unittest.TestCase):
         with self.assertRaises(ef.EmailError): ef.load_config(self.cfg)
         config['preview_recipient'] = config['recipient']; self.cfg.write_text(json.dumps(config))
         self.assertEqual(ef.load_config(self.cfg)['mode'], 'preview_once')
+        config['mode'] = 'automatic'; self.cfg.write_text(json.dumps(config))
+        self.assertEqual(ef.load_config(self.cfg)['mode'], 'automatic')
 
     def test_preview_slot_only_once_even_after_restart(self):
         ledger = Path(self.tmp.name) / 'preview.sqlite3'
