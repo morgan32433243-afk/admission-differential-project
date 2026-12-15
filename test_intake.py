@@ -127,5 +127,27 @@ class IntakeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             case.set_social('travel', 'overseas travel', '')
 
+    def test_lab_groups_and_qualitative(self):
+        from discord_prototype import GROUPS
+        from intake import MEASURES
+        self.assertTrue(all(len(keys) <= 5 for _, keys in GROUPS.values()))
+        blood = [k for name, (_, keys) in GROUPS.items() if name.startswith('blood') or name == 'urine' for k in keys]
+        lab_keys = [k for k in MEASURES if k not in ('age', 'sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2')]
+        self.assertEqual(sorted(blood), sorted(lab_keys))
+        self.assertNotIn('ckmb', MEASURES)
+        case = Intake()
+        case.set_measurements({'ph': '7.31', 'inr': '1.4', 'lactate': '3.2', 'glucose': '250'})
+        case.set_qualitative('nitrite', '陽性')
+        case.set_qualitative('pregnancy', '陰性')
+        text = case.summary()
+        for line in ('- pH：7.31\n', '- INR：1.4\n', '- Lactate：3.2 mmol/L', '- Glucose：250 mg/dL',
+                     '- 尿 Nitrite：陽性', '- 驗孕：陰性'):
+            self.assertIn(line, text)
+        self.assertNotIn('尿 Ketone', text)
+        case.set_qualitative('nitrite', None)
+        self.assertNotIn('Nitrite', case.summary())
+        with self.assertRaises(ValueError):
+            case.set_qualitative('nitrite', '弱陽性')
+
 if __name__ == "__main__":
     unittest.main()

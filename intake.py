@@ -24,11 +24,27 @@ SECTIONS = [
 
 MEASURES = {
     'age':('年齡','歲'), 'sbp':('收縮壓','mmHg'), 'dbp':('舒張壓','mmHg'), 'hr':('心率','次/min'), 'rr':('呼吸頻率','次/min'),
-    'temperature':('體溫','°C'), 'spo2':('SpO₂','%'), 'wbc':('WBC','×10³/µL'), 'hb':('Hb','g/dL'),
-    'platelets':('Platelet','×10³/µL'), 'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'),
-    'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'), 'ast':('AST','U/L'), 'alt':('ALT','U/L'),
-    'bilirubin':('總 bilirubin','mg/dL'), 'lipase':('Lipase','U/L'), 'crp':('CRP','mg/dL'),
+    'temperature':('體溫','°C'), 'spo2':('SpO₂','%'),
+    # 抽血：2026-12-15 使用者確認清單（刪除 CK-MB）。順序即摘要順序。
+    'wbc':('WBC','×10³/µL'), 'hb':('Hb','g/dL'), 'hct':('Hct','%'), 'platelets':('Platelet','×10³/µL'),
+    'segment':('Segment','%'), 'band':('Band','%'),
+    'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'), 'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'),
+    'chloride':('Cl','mmol/L'),
+    'glucose':('Glucose','mg/dL'), 'calcium':('Ca','mg/dL'), 'magnesium':('Mg','mg/dL'), 'phosphate':('P','mg/dL'),
+    'albumin':('Albumin','g/dL'),
+    'ast':('AST','U/L'), 'alt':('ALT','U/L'), 'alp':('ALP','U/L'), 'ggt':('γ-GT','U/L'),
+    'bilirubin':('總 bilirubin','mg/dL'), 'direct_bilirubin':('Direct bilirubin','mg/dL'),
+    'lipase':('Lipase','U/L'), 'amylase':('Amylase','U/L'),
+    'crp':('CRP','mg/dL'), 'procalcitonin':('Procalcitonin','ng/mL'),
+    'troponin':('Troponin I／hs-Troponin','ng/L'), 'ck':('CK','U/L'), 'ntprobnp':('NT-proBNP','pg/mL'),
+    'pt':('PT','sec'), 'inr':('INR','ratio'), 'aptt':('aPTT','sec'), 'ddimer':('D-dimer','µg/mL FEU'),
+    'ph':('pH','—'), 'pco2':('pCO₂','mmHg'), 'hco3':('HCO₃⁻','mmol/L'), 'lactate':('Lactate','mmol/L'),
+    'ammonia':('Ammonia','µg/dL'), 'bhb':('β-hydroxybutyrate','mmol/L'), 'tsh':('TSH','µIU/mL'),
+    'uric_acid':('Uric acid','mg/dL'), 'ldh':('LDH','U/L'),
+    'urine_wbc':('尿 WBC','/HPF'), 'urine_rbc':('尿 RBC','/HPF'),
 }
+# 陰陽性檢驗：點選切換 未驗 → 陽性 → 陰性 → 未驗
+QUALITATIVE = {'nitrite': '尿 Nitrite', 'urine_ketone': '尿 Ketone', 'pregnancy': '驗孕'}
 
 # 慢性病／癌症治療快速選項（2026-12-15 使用者確認草稿）；每項另有「自填」。
 _CANCER_COMMON = ["s/p operation", "Under C/T", "s/p C/T", "R/T", "Target therapy", "Immunotherapy", "Hormone therapy",
@@ -103,6 +119,15 @@ class Intake:
     demographics: dict = field(default_factory=dict)
     social: dict = field(default_factory=dict)
     treatments: dict = field(default_factory=dict)
+    qualitative: dict = field(default_factory=dict)
+
+    def set_qualitative(self, key, result):
+        if key not in QUALITATIVE or result not in ('陽性', '陰性', None):
+            raise ValueError('無效檢驗結果')
+        if result is None:
+            self.qualitative.pop(key, None)
+        else:
+            self.qualitative[key] = result
 
     def selected_diseases(self):
         return [d for key in PMH_KEYS for d in self.selections.get(key, [])]
@@ -205,7 +230,8 @@ class Intake:
             for key in keys:
                 record = self.measurements.get(key)
                 if record:
-                    lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}")
+                    unit = '' if record['unit'] in ('—', 'ratio') else ' ' + record['unit']
+                    lines.append(f"- {MEASURES[key][0]}：{record['value']:g}{unit}")
         def value(key, label):
             lines.append(f"{label}：{self.values.get(key) or '未知／未提供'}")
         def section(key):
@@ -248,6 +274,7 @@ class Intake:
         value('vitals', '生命徵象補充')
         lines.append('【抽血與其他檢驗】')
         measure([k for k in MEASURES if k not in ('age', 'sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2')])
+        lines.extend(f'- {label}：{self.qualitative[key]}' for key, label in QUALITATIVE.items() if key in self.qualitative)
         value('labs', '檢驗／影像及時間（原補充欄）')
         lines.append('【影像檢查】')
         value('imaging', '影像種類、時間及結果')

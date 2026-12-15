@@ -85,10 +85,19 @@ GROUPS = {
     'vitals_temperature':('體溫與血氧', ['temperature', 'spo2']),
     'vitals1':('生命徵象 1', ['sbp','dbp','hr','rr']),
     'vitals2':('基本資料及生命徵象 2', ['age','temperature','spo2']),
-    'blood1':('血球與 BUN', ['wbc','hb','platelets','bun']),
-    'blood2':('腎功能與電解質', ['creatinine','sodium','potassium']),
-    'blood3':('肝膽檢驗', ['ast','alt','bilirubin']),
-    'blood4':('其他檢驗', ['lipase','crp']),
+    # Discord 表單一次最多 5 格
+    'blood1':('血球', ['wbc','hb','hct','platelets']),
+    'blood_diff':('白血球分類', ['segment','band']),
+    'blood2':('腎功能與電解質', ['bun','creatinine','sodium','potassium','chloride']),
+    'blood_glucose':('血糖與鈣磷鎂', ['glucose','calcium','magnesium','phosphate','albumin']),
+    'blood3':('肝膽', ['ast','alt','alp','ggt']),
+    'blood_bil':('膽紅素與胰臟', ['bilirubin','direct_bilirubin','lipase','amylase']),
+    'blood4':('發炎', ['crp','procalcitonin']),
+    'blood_cardiac':('心臟', ['troponin','ck','ntprobnp']),
+    'blood_coag':('凝血', ['pt','inr','aptt','ddimer']),
+    'blood_gas':('血液氣體', ['ph','pco2','hco3','lactate']),
+    'blood_other':('其他檢驗', ['ammonia','bhb','tsh','uric_acid','ldh']),
+    'urine':('尿液鏡檢', ['urine_wbc','urine_rbc']),
 }
 
 class MeasureModal(discord.ui.Modal):
@@ -101,7 +110,7 @@ class MeasureModal(discord.ui.Modal):
         existing = parent.case.measurements
         for key in self.keys:
             label, unit = MEASURES[key]
-            item = discord.ui.TextInput(label=f'{label}（{unit}）', required=False, max_length=16,
+            item = discord.ui.TextInput(label=label if unit in ('—', 'ratio') else f'{label}（{unit}）', required=False, max_length=16,
                 default=str(existing[key]['value']) if existing.get(key) else None)
             self.inputs[key] = item
             self.add_item(item)

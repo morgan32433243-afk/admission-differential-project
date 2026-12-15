@@ -207,4 +207,27 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
+    async def test_urine_panel_cycle(self):
+        from overview_prototype import UrinePanel, LAB_BUTTONS
+        from discord_prototype import GROUPS
+        self.assertTrue(all(k in GROUPS for k, _ in LAB_BUTTONS))
+        controller, panels = make_overview(12)
+        panel = UrinePanel(controller)
+        class Response:
+            async def edit_message(self, **kw): pass
+            async def send_modal(self, modal): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        nitrite = panel.toggles['nitrite']
+        self.assertEqual(nitrite.label, '尿 Nitrite｜未驗')
+        await nitrite.callback(interaction)
+        self.assertEqual(nitrite.label, '尿 Nitrite｜陽性')
+        self.assertIn('尿 Nitrite：陽性', case_overview(controller.case))
+        await nitrite.callback(interaction)
+        self.assertEqual(nitrite.label, '尿 Nitrite｜陰性')
+        await nitrite.callback(interaction)
+        self.assertEqual(nitrite.label, '尿 Nitrite｜未驗')
+        self.assertNotIn('nitrite', controller.case.qualitative)
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
 if __name__ == '__main__': unittest.main()

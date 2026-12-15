@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
+from intake import MEASURES, QUALITATIVE, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -417,6 +417,48 @@ class SocialPanel(discord.ui.View):
             return False
         return True
 
+class UrinePanel(discord.ui.View):
+    """尿液：鏡檢數值用表單；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。"""
+    CYCLE = {None: '陽性', '陽性': '陰性', '陰性': None}
+
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        micro = discord.ui.Button(label='尿液鏡檢（WBC、RBC）', style=discord.ButtonStyle.primary, row=0)
+        async def open_modal(interaction):
+            await interaction.response.send_modal(MeasureModal(controller, 'urine'))
+        micro.callback = open_modal
+        self.add_item(micro)
+        self.toggles = {}
+        for key in QUALITATIVE:
+            button = discord.ui.Button(row=1)
+            async def toggle(interaction, key=key):
+                case = self.controller.case
+                case.set_qualitative(key, self.CYCLE[case.qualitative.get(key)])
+                self.refresh()
+                await interaction.response.edit_message(view=self)
+                await self.controller.after_case_change(interaction)
+            button.callback = toggle
+            self.toggles[key] = button
+            self.add_item(button)
+        self.refresh()
+
+    def refresh(self):
+        for key, button in self.toggles.items():
+            result = self.controller.case.qualitative.get(key)
+            button.label = f"{QUALITATIVE[key]}｜{result or '未驗'}"
+            button.style = {'陽性': discord.ButtonStyle.danger, '陰性': discord.ButtonStyle.success}.get(result, discord.ButtonStyle.secondary)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
+LAB_BUTTONS = [('blood1', '血球'), ('blood_diff', '白血球分類'), ('blood2', '腎功能與電解質'), ('blood_glucose', '血糖與鈣磷鎂'),
+               ('blood3', '肝膽'), ('blood_bil', '膽紅素與胰臟'), ('blood4', '發炎'), ('blood_cardiac', '心臟'),
+               ('blood_coag', '凝血'), ('blood_gas', '血液氣體'), ('blood_other', '其他檢驗')]
+
 class MeasurePanel(discord.ui.View):
     def __init__(self, controller, groups):
         super().__init__(timeout=1800)
@@ -458,6 +500,7 @@ async def send_overview(channel, owner):
             await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)
-    await channel.send('【抽血與其他檢驗】請選擇檢驗組別。', view=MeasurePanel(controller, [('blood1', '血球與 BUN'), ('blood2', '腎功能與電解質'), ('blood3', '肝膽檢驗'), ('blood4', '其他檢驗')]))
+    await channel.send('【抽血與其他檢驗】請選擇檢驗組別；空白為未驗。', view=MeasurePanel(controller, LAB_BUTTONS))
+    await channel.send('【尿液】鏡檢輸入數值；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。', view=UrinePanel(controller))
     await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
     await channel.send('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。', view=controller)
