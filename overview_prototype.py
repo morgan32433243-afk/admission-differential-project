@@ -23,7 +23,7 @@ def case_overview(case):
     lines = ['【目前個案｜虛構案例】']
     lines.extend(f'**{line[1:-1]}**' if line.startswith('【') and line.endswith('】') else line
                  for line in full if '未知／未' not in line and not line.endswith('：未勾選')
-                 and line != '未填項目為未知，不能視為陰性。')
+                 and not line.startswith('只列已填項目'))
     lines.append('未列項目為未知；完整內容請點「查看摘要」。修改資料後須重新查看摘要。')
     result = h('\n'.join(lines))
     return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'

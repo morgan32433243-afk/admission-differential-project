@@ -5,9 +5,18 @@ class IntakeTest(unittest.TestCase):
     def test_unknown_is_not_negative_and_eight_dimensions_present(self):
         case = Intake()
         text = case.summary()
-        self.assertIn("未知／未詢問", text)
+        # 摘要只列已填項目（使用者 2026-12-15）；未填不得變成否認
+        self.assertIn("〔腹痛〕\n尚未填答（均為未知）", text)
+        self.assertIn("未列出者為未知／未詢問，不能視為陰性", text)
+        self.assertNotIn("否認", text)
+        for key, option in (("location", "右上腹"), ("quality", "絞痛"), ("onset", "突發"), ("course", "持續"),
+                            ("precipitating", "進食後發作"), ("exacerbating", "進食加劇"), ("relieving", "休息緩解"), ("associated", "發燒")):
+            case.set_selection(key, [option])
+        case.set_values({"pain": "6"})
+        text = case.summary()
         for label in ("L｜", "Q｜性質", "Q｜疼痛程度", "O｜", "P｜", "E｜", "R｜", "A｜"):
             self.assertIn(label, text)
+        self.assertNotIn("尚未填答", text)
 
     def test_selection_correction_and_validation(self):
         case = Intake()
@@ -51,7 +60,7 @@ class IntakeTest(unittest.TestCase):
     def test_pmh_clickable_and_surgery_meds_allergy_default_none(self):
         case = Intake()
         text = case.summary()
-        for line in ('手術史：無', '用藥：無', '過敏：無', '疾病史｜慢性病：未勾選'):
+        for line in ('手術史：無', '用藥：無', '過敏：無'):
             self.assertIn(line, text)
         case.set_selection('pmh_chronic', ['高血壓', '糖尿病'])
         case.set_selection('pmh_cancer', ['肝癌'])
@@ -151,7 +160,7 @@ class IntakeTest(unittest.TestCase):
 
     def test_culture_validation(self):
         case = Intake()
-        self.assertIn('微生物培養：未知／未送', case.summary())
+        self.assertNotIn('微生物培養', case.summary())
         with self.assertRaises(ValueError):
             case.set_culture('blood_culture', 'positive', '')
         with self.assertRaises(ValueError):

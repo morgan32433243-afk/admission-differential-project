@@ -136,6 +136,19 @@ PMH_OVERLAP = {'肝膽疾病': ['肝硬化', 'B型肝炎', 'C型肝炎', '肝癌
 DRUG_OVERLAP = {'抗凝血劑': ['Anticoagulant (DOAC)', 'Anticoagulant (warfarin)', 'Anticoagulant'],
                 '抗血小板藥': ['Antiplatelet', 'On DAPT']}
 
+def compact(lines):
+    """摘要只列已填項目（使用者 2026-12-15）：刪除未知／未勾選行與空的區段標題；已選主訴但未填答時註明。"""
+    kept = [x for x in lines if '：未知／未' not in x and not x.endswith('：未勾選')]
+    out = []
+    for i, line in enumerate(kept):
+        following = kept[i + 1] if i + 1 < len(kept) else '【'
+        if line.startswith('【') and following.startswith('【'):
+            continue
+        out.append(line)
+        if line.startswith('〔') and (following.startswith('〔') or following.startswith('【')):
+            out.append('尚未填答（均為未知）')
+    return out
+
 @dataclass
 class Intake:
     selections: dict = field(default_factory=dict)
@@ -429,8 +442,6 @@ class Intake:
         lines.append('【TOCC】')
         lines.extend(self.social_line(key) for key in TOCC)
         lines.append('【理學檢查與生命徵象】')
-        if self.complaints:
-            lines.append('各主訴的理學檢查見 Present illness')
         value('exam_notes', '理學檢查補充')
         measure(['sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2'])
         value('vitals', '生命徵象補充')
@@ -455,5 +466,4 @@ class Intake:
         if conflicts:
             lines.append('【需確認：可能矛盾】')
             lines.extend('- ' + x for x in conflicts)
-        lines.append('未填項目為未知，不能視為陰性。')
-        return "\n".join(lines)
+        return '\n'.join(compact(lines) + ['只列已填項目；未列出者為未知／未詢問，不能視為陰性。'])

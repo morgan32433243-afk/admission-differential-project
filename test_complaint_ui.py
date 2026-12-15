@@ -123,7 +123,7 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         text = case.summary()
         self.assertIn('明確否認｜伴隨症狀：畏寒', text)
         self.assertNotIn('咳嗽或呼吸喘', text)  # 未問不列成否認
-        self.assertIn('相關病史與用藥：未知／未詢問', text)
+        self.assertNotIn('相關病史與用藥', text)
         # 「其他」只能 未知 ↔ 有
         case.cycle_tristate('associated', '其他')
         case.cycle_tristate('associated', '其他')

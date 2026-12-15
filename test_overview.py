@@ -45,7 +45,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller, panels = make_overview(12)
         self.assertEqual([p.key for p in panels], ['pmh_chronic', 'pmh_cancer'])
         self.assertTrue(all(len(p.children) <= 25 for p in panels))
-        self.assertIn('Q｜時間與病程', controller.case.summary())
+        self.assertIn('〔腹痛〕', controller.case.summary())
         controller.stop()
         for p in panels: p.stop()
 
@@ -277,12 +277,14 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         flu = panel.toggles['flu_a']
         await flu.callback(interaction)
         self.assertEqual(flu.label, 'Influenza A｜陽性')
+        controller.case.set_culture('blood_culture', 'pending')
+        controller.case.set_values({'labs': '外院 CBC'})
         summary = controller.case.summary()
         self.assertIn('- Influenza A：陽性', summary)
         self.assertLess(summary.index('【快篩】'), summary.index('【微生物培養】'))
         self.assertLess(summary.index('檢驗／影像及時間'), summary.index('【快篩】'))
         await flu.callback(interaction); await flu.callback(interaction)
-        self.assertIn('快篩：未知／未驗', controller.case.summary())
+        self.assertNotIn('【快篩】', controller.case.summary())
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
