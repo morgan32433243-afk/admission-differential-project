@@ -86,8 +86,9 @@ GROUPS = {
     'vitals1':('生命徵象 1', ['sbp','dbp','hr','rr']),
     'vitals2':('基本資料及生命徵象 2', ['age','temperature','spo2']),
     # Discord 表單一次最多 5 格；超過拆成 ①②（使用者 2026-12-15 指定分組順序）
-    'blood_cbc1':('血球 ①', ['wbc','hb','hct','platelets']),
-    'blood_cbc2':('血球 ②', ['segment','band']),
+    'blood_cbc1':('血球 ①', ['wbc','rbc','hb','hct','platelets']),
+    'blood_cbc2':('血球 ②', ['mcv','mch','mchc']),
+    'blood_cbc3':('血球 ③ 分類', ['neutrophil','lymphocyte','monocyte','eosinophil','basophil']),
     'blood_inflam':('發炎', ['crp','procalcitonin']),
     'blood_renal':('腎功能', ['bun','creatinine']),
     'blood_liver':('肝功能', ['ast','alt','albumin','glucose']),

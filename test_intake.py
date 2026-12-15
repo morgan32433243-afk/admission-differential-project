@@ -164,5 +164,17 @@ class IntakeTest(unittest.TestCase):
         case.set_culture('sputum_culture', 'not_sent')
         self.assertNotIn('Sputum', case.summary())
 
+    def test_cbc_items_in_user_order(self):
+        from intake import MEASURES
+        cbc = ['WBC', 'RBC', 'Hb', 'Hct', 'MCV', 'MCH', 'MCHC', 'Platelet', 'Neutrophil', 'Lymphocyte', 'Monocyte', 'Eosinophil', 'Basophil']
+        labels = [MEASURES[k][0] for k in MEASURES]
+        self.assertEqual(labels[labels.index('WBC'):labels.index('WBC') + 13], cbc)
+        self.assertNotIn('band', MEASURES)
+        case = Intake()
+        case.set_measurements({'platelets': '150', 'mcv': '88', 'wbc': '9'})
+        text = case.summary()
+        self.assertLess(text.index('WBC'), text.index('MCV'))
+        self.assertLess(text.index('MCV'), text.index('Platelet'))
+
 if __name__ == "__main__":
     unittest.main()

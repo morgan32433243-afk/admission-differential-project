@@ -505,7 +505,7 @@ class LabPanel(discord.ui.View):
             return False
         return True
 
-LAB_ORDER = ['blood_cbc1', 'blood_cbc2', 'blood_inflam', 'blood_renal', 'blood_liver', 'blood_lyte1', 'blood_lyte2',
+LAB_ORDER = ['blood_cbc1', 'blood_cbc2', 'blood_cbc3', 'blood_inflam', 'blood_renal', 'blood_liver', 'blood_lyte1', 'blood_lyte2',
              'blood_gas', 'blood_bil1', 'blood_bil2', 'blood_cardiac', 'blood_coag', 'urine', 'blood_other']
 
 class RapidTestPanel(discord.ui.View):
