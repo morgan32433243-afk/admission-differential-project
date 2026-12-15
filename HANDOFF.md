@@ -17,6 +17,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 - 年齡改兩層下拉（區間 0–9…90–99、100 歲以上 → 歲數），保留「手動輸入年齡」按鈕（使用者要求；Discord 無滾筒元件）。
 - 血球改為使用者指定 13 項（WBC、RBC、Hb、Hct、MCV、MCH、MCHC、Platelet、Neutrophil、Lymphocyte、Monocyte、Eosinophil、Basophil），Segment 改 Neutrophil；Band 之後依使用者要求加回（Neutrophil 後）；按鈕 ①WBC/RBC/Hb/Hct/PLT ②MCV/MCH/MCHC ③Neutrophil/Band/Lymphocyte ④Monocyte/Eosinophil/Basophil。
 - 疾病史治療改為**原地切換**（`PmhPanel`）：點病名後同一則訊息變成該病治療按鈕（複選、自填、移除此疾病、✓ 完成），不再另發 ephemeral（使用者反映跳到討論串底部很亂）。`TreatmentChoiceView` 已移除。
+- 每則訊息標題改用 Discord `## ` 大標題（`h()` 轉換【…】），說明文字移到下一行；頂端個案摘要的小節名稱改粗體（使用者要求標題更顯眼）。
 - 34 項本機測試通過。
 
 2026-12-09 交班：使用者要求依報 case 順序顯示，現有總覽與完整摘要已依基本資料／主訴、present illness、疾病史、個人病史、TOCC、理學檢查及生命徵象、抽血、影像排列，並增加相應自由輸入。表單成功儲存不再發提示，抽血表單不再要求時間；修改過的抽血數值時間為未提供。入口接受有無 #。Clinical gateway 20:43 已重啟並連線，18 項本機測試通過；最後兩項調整尚待 Discord／iPhone 實測。不要重啟進行中的問診，記憶體資料會消失。舊自由聊天流程 Codex 登入過期、Gemini fallback 回 404，與問診入口分開處理。僅使用虛構案例。

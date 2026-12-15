@@ -8,14 +8,23 @@ import asyncio
 TRISTATE = {'associated', 'history', 'exam'}
 PANELS = [section for section in SECTIONS if not section[0].endswith('_no')]
 
+def h(content):
+    """把開頭的【標題】轉成 Discord 大標題（## ），說明文字移到下一行。"""
+    if not content.startswith('【'):
+        return content
+    end = content.index('】')
+    rest = content[end + 1:].lstrip()
+    return '## ' + content[1:end] + ('\n' + rest if rest else '')
+
 def case_overview(case):
     """Compact, bounded display; the full review remains available separately."""
     full = case.summary().splitlines()
     lines = ['【目前個案｜虛構案例】']
-    lines.extend(line for line in full if '未知／未' not in line and not line.endswith('：未勾選')
+    lines.extend(f'**{line[1:-1]}**' if line.startswith('【') and line.endswith('】') else line
+                 for line in full if '未知／未' not in line and not line.endswith('：未勾選')
                  and line != '未填項目為未知，不能視為陰性。')
     lines.append('未列項目為未知；完整內容請點「查看摘要」。修改資料後須重新查看摘要。')
-    result = '\n'.join(lines)
+    result = h('\n'.join(lines))
     return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'
 
 AGE_DECADES = [(lo, lo + 9, f'{lo}–{lo + 9} 歲') for lo in range(0, 100, 10)] + [(100, 120, '100 歲以上')]
@@ -89,7 +98,7 @@ class BasicsPanel(discord.ui.View):
         def show(key):
             record = case.measurements.get(key)
             return f"{record['value']:g} {record['unit']}" if record else '未填'
-        return ('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
+        return h('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
                 f"年齡：{show('age')}｜性別：{case.demographics.get('sex', '未選')}\n"
                 '先選年齡區間再選歲數（或手動輸入），再選性別；空白為未知。')
 
@@ -186,8 +195,8 @@ class Panel(discord.ui.View):
 
     def heading(self):
         if self.key in TRISTATE:
-            return f'【{self.title}】點選切換：未知 → 有 → 無 → 未知'
-        return f'【{self.title}】點選選取或取消；未選為未知'
+            return h(f'【{self.title}】點選切換：未知 → 有 → 無 → 未知')
+        return h(f'【{self.title}】點選選取或取消；未選為未知')
 
 def make_overview(owner):
     controller = IntakeView(owner)
@@ -292,7 +301,7 @@ class DefaultNonePanel(discord.ui.View):
         case = self.controller.case
         lines = ['【手術／用藥／過敏】預設為無；點選輸入內容改為有，再點一次改回無。']
         lines += [f"{label}：{case.values.get(key) or '無'}" for key, label in DEFAULT_NONE.items()]
-        return '\n'.join(lines)
+        return h('\n'.join(lines))
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.controller.owner:
@@ -386,10 +395,10 @@ class PmhPanel(Panel):
 
     def heading(self):
         if self.editing is None:
-            return f'【{self.title}】點病名＝有，原地切換到治療選項（可不選）；再點已勾的病可修改或移除'
+            return h(f'【{self.title}】點病名＝有，原地切換到治療選項（可不選）；再點已勾的病可修改或移除')
         text = self.controller.case.treatment_text(self.editing) or '未填'
-        return (f'【{self.title}｜{self.editing} 的治療】可複選，再點取消；分期、年份用「自填…」。'
-                f'\n目前：{text}\n選完按「✓ 完成」回到病名。')
+        return h(f'【{self.title}｜{self.editing} 的治療】可複選，再點取消；分期、年份用「自填…」。'
+                 f'\n目前：{text}\n選完按「✓ 完成」回到病名。')
 
 class SocialModal(discord.ui.Modal):
     def __init__(self, panel, key, choice, prompt, required, default=None):
@@ -455,7 +464,7 @@ class SocialPanel(discord.ui.View):
     def heading(self):
         case = self.controller.case
         hint = '預設 denied；有的話從下拉選單改選' + ('，Occupation 點按鈕輸入職業' if 'occupation' in self.button_keys else '') + '。'
-        return '\n'.join([f'【{self.title}】{hint}'] + [case.social_line(key) for key in self.fields])
+        return h('\n'.join([f'【{self.title}】{hint}'] + [case.social_line(key) for key in self.fields]))
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.controller.owner:
@@ -585,7 +594,7 @@ class CulturePanel(discord.ui.View):
 
     def heading(self):
         case = self.controller.case
-        return '\n'.join(['【微生物培養】預設未送；選「陽性」輸入菌種。'] + [case.culture_line(k) for k in CULTURES])
+        return h('\n'.join(['【微生物培養】預設未送；選「陽性」輸入菌種。'] + [case.culture_line(k) for k in CULTURES]))
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.controller.owner:
@@ -617,7 +626,7 @@ async def send_overview(channel, owner):
     basics.message = await channel.send(basics.heading(), view=basics)
     controller.after_measure_save = basics.refresh_message
     async def notes(title, fields):
-        await channel.send('【' + title + '】空白為未知，可輸入明確陰性。', view=NotesPanel(controller, title, fields))
+        await channel.send(h('【' + title + '】空白為未知，可輸入明確陰性。'), view=NotesPanel(controller, title, fields))
     for panel in panels:
         if panel.key == 'location':
             await notes('Present illness 補充', [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('other', '其他補充及明確陰性')])
@@ -631,12 +640,12 @@ async def send_overview(channel, owner):
             await notes('其他個人病史補充', [('personal_history', '其他個人病史及生活習慣')])
             tocc = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
             await channel.send(tocc.heading(), view=tocc)
-            await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
+            await channel.send(h('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。'), view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)
-    await channel.send('【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。', view=LabPanel(controller))
-    await channel.send('【快篩】點選切換 未驗 → 陽性 → 陰性。', view=RapidTestPanel(controller))
+    await channel.send(h('【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。'), view=LabPanel(controller))
+    await channel.send(h('【快篩】點選切換 未驗 → 陽性 → 陰性。'), view=RapidTestPanel(controller))
     culture = CulturePanel(controller)
     await channel.send(culture.heading(), view=culture)
     await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
-    await channel.send('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。', view=controller)
+    await channel.send(h('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。'), view=controller)
