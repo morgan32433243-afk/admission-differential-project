@@ -6,6 +6,16 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-15 22:00（Claude Code，交給 Codex 前的總結）：
+- **程式狀態**：`main` 含 31 主訴模組＋Discord 整合＋以下兩項；pytest 54 項通過；已推上 GitHub `main`。
+- **摘要只列已填項目**（使用者決定）：刪除「未知／未詢問」「未勾選」行與空區段；已選主訴但未填寫「〔主訴〕尚未填答（均為未知）」；結尾「只列已填項目；未列出者為未知／未詢問，不能視為陰性」。預設值（手術／用藥／過敏＝無、個人病史／TOCC＝denied）仍列出。
+- **BISAP 按鈕已移除**（使用者決定）；`BisapModal`、`compass_bridge.mjs` 與其測試保留，待日後依診斷推薦 Clinical Compass 工具時再接。
+- **部署**：Clinical gateway 上線版本為 21:47 重啟的版本（含主訴整合，**不含**摘要精簡與 BISAP 移除）。21:50 使用者開了新的問診，未重啟；**下次重啟前先問使用者**並檢查 `claude -p`／`codex exec`。
+- **入口**：`#新病人`（從選主訴開始）、`#腹痛總覽測試`（預選腹痛）、`#腹痛測試`（舊分頁版）。
+- **尚待 Discord／iPhone 實測**：`#新病人` 開串、主訴複選手感、Present illness 原地換頁、三態按鈕、摘要精簡、Claude／Codex 鑑別實跑。
+- **尚待醫師決定**：31 模組內容臨床審閱（`COMPLAINTS_REVIEW.md`）；矛盾規則與 `UNCOVERED_TESTS` 清單（Claude 草稿）。
+- **下一階段**：Codex 接手開發自動寄信流程，任務見 `CODEX_TASK_email_flow.md`。
+
 2026-12-15 晚（Claude Code）：**主訴模組已接入 Discord 原型**（分支 `claude/complaint-integration`，合併入本機 `main`）；全部 pytest 54 項通過；Clinical gateway 21:47 重啟、21:47:54 重新連線（20:06 開的問診記憶體已清除）。**模組內容仍未經臨床驗證；尚未 Discord／iPhone 實測。**
 - 入口：`#新病人`／`新病人測試` 從選主訴開始（不預選）；`#腹痛總覽測試` 維持預選腹痛；舊 `#腹痛測試` 分頁版未改。
 - 「主訴」訊息：先選分類（7 類）再多選主訴，可跨分類累加；「＋」按鈕＝`related_complaints` 一鍵加入。取消主訴**不刪答案**（標示「已取消但保留答案」，不列入摘要；勾回即恢復）。

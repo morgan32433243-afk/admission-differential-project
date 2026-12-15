@@ -237,9 +237,7 @@ class IntakeView(discord.ui.View):
     async def codex(self, interaction, button):
         await self.run_model(interaction, 'codex')
 
-    @discord.ui.button(label="Clinical Compass：BISAP", row=2)
-    async def bisap(self, interaction, button):
-        await interaction.response.send_modal(BisapModal(self))
+    # BISAP 按鈕依使用者要求移除（2026-12-15）；BisapModal 與 compass_bridge.mjs 保留，待日後依診斷推薦工具時再接。
 
 @client.tree.command(name="abdominal_intake", description="腹痛問診原型（僅限虛構案例）")
 async def abdominal_intake(interaction: discord.Interaction):
