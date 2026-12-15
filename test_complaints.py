@@ -34,9 +34,20 @@ def test_abdominal_legacy_content():
 
 
 def test_all_modules_are_drafts():
+    assert len(c.COMPLAINTS) == 31
     for m in c.COMPLAINTS.values():
         assert m['differentials']['main'] and m['differentials']['must_not_miss']
         assert m['review_status'] == 'needs_human_review'
+        assert m['related_complaints']
+
+
+def test_abnormal_results_include_context_and_existing_groups():
+    for key in ('hyperglycemia', 'hyponatremia', 'hyperkalemia', 'acute_kidney_injury'):
+        module = c.COMPLAINTS[key]
+        assert module['category'] == '異常檢驗'
+        assert module['hpi'][0]['title'] == '發現情境與病程'
+        assert module['hpi'][1]['title'] == '症狀與可能原因'
+        assert {'blood_renal', 'blood_lyte1'} <= set(module['suggested_labs'])
 
 
 def test_validation_detects_bad_data():

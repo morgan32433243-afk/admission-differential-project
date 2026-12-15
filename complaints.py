@@ -122,6 +122,43 @@ _BATCH2 = [
 for key,label,category,course,pattern,associated,history,exam,flags,main,must,labs,imaging,hint in _BATCH2:
     COMPLAINTS[key] = module(key,label,category,[h(key,('course','發作與病程'),course),h(key,('pattern','表現與情境'),pattern)], associated,history,exam,flags,main,must,labs,imaging,hint,free=[('details','時間、程度及補充')])
 
+_BATCH3 = [
+('abdominal_distension','腹脹腹水','腸胃肝膽','急性、漸進、反覆','腹圍增加、早飽、排氣減少','腹痛、發燒、嘔吐、呼吸喘','近期腹部手術、近期腹水引流','腹部膨隆、腹膜刺激徵、移動性濁音','休克、腹膜刺激徵、呼吸窘迫','Ascites; Constipation; Bowel obstruction','Spontaneous bacterial peritonitis; Perforated viscus; Mesenteric ischemia','blood_cbc1 blood_renal blood_liver blood_lyte1 blood_coag','腹部超音波、依情況腹部電腦斷層','區分腹水、腸道脹氣及阻塞；有腹水且感染疑慮時確認腹水檢查。'),
+('dysphagia','吞嚥困難','腸胃肝膽','急性、漸進、間歇','固體食物困難、液體困難、吞嚥起始困難、食物卡住','嗆咳、體重減輕、吞嚥疼痛','近期食道處置、頭頸部放射治療','口水無法吞嚥、構音障礙、局部神經缺損','無法吞口水、呼吸窘迫、突發神經缺損','Esophageal stricture; Esophageal motility disorder; Gastroesophageal reflux disease','Esophageal cancer; Acute ischemic stroke; Esophageal food impaction','blood_cbc1 blood_renal blood_lyte1','依情況胸部電腦斷層或吞嚥攝影','先區分口咽與食道性吞嚥困難，確認氣道與吸入風險。'),
+('weight_loss','體重減輕','感染與全身','急性、漸進、持續','食慾減少、攝取受限、體重下降','發燒、夜間盜汗、腹瀉、吞嚥困難','新增藥物、近期手術、生活環境改變','肌肉流失、淋巴結腫大、脫水徵象','嚴重脫水、意識改變、無法進食飲水','Malignancy; Hyperthyroidism; Depression; Medication adverse effect; Malnutrition','Tuberculosis; Occult malignancy; Adrenal insufficiency','blood_cbc1 blood_renal blood_liver blood_lyte1 blood_other','依臨床線索選擇胸部X光或腹部影像','確認客觀體重變化、時間與基線，兼顧惡性腫瘤、感染、內分泌及社會因素。'),
+('anemia_bleeding_tendency','貧血出血傾向','血液腫瘤','新發、已知長期、逐漸惡化','瘀青、牙齦出血、月經量增加、糞便顏色變黑','疲倦、呼吸喘、頭暈、體重減輕','抗凝血劑、抗血小板藥、近期輸血','蒼白、瘀點、活動性出血、淋巴結腫大','活動性大量出血、休克、胸痛或呼吸窘迫','Iron deficiency anemia; Anemia of chronic inflammation; Vitamin deficiency anemia','Acute blood loss; Hemolytic anemia; Acute leukemia; Thrombotic thrombocytopenic purpura','blood_cbc1 blood_cbc2 blood_cbc3 blood_cbc4 blood_renal blood_liver blood_coag blood_other','依出血部位及病因選擇影像','比較基線與變化速度，區分出血、溶血及生成不足；缺乏的鐵與溶血檢驗需另行處理。'),
+('skin_rash','皮疹','感染與全身','突發、漸進、反覆','局部、廣泛、紫斑、水泡、黏膜受累','發燒、疼痛、搔癢、呼吸困難','新增藥物、近期抗生素、近期接觸史','皮膚剝落、局部紅熱','黏膜受累合併皮膚剝落、紫斑合併休克、呼吸困難','Drug eruption; Urticaria; Cellulitis; Contact dermatitis','Stevens-Johnson syndrome; Necrotizing soft tissue infection; Meningococcemia; Anaphylaxis','blood_cbc1 blood_renal blood_liver blood_inflam','依深部感染疑慮選擇影像','核對新藥與起疹時間，評估黏膜、全身毒性及皮膚疼痛程度。'),
+('joint_pain','關節痛腫','感染與全身','急性、漸進、反覆','單一關節、多個關節、對稱分布','發燒、皮疹、外傷、活動受限','近期關節注射、人工關節、近期感染','關節紅熱腫、局部傷口','發燒合併急性單關節腫痛、敗血症徵象','Crystal-induced arthritis; Osteoarthritis; Rheumatoid arthritis','Septic arthritis; Gonococcal arthritis; Necrotizing soft tissue infection','blood_cbc1 blood_inflam blood_renal','依情況關節X光或超音波','先區分單關節與多關節；疑感染性關節炎時需考慮關節液檢驗，不能單靠血液檢查排除。'),
+('fall_elderly','老年跌倒','感染與全身','目擊跌倒、無人目擊、反覆跌倒','絆倒、起身後跌倒、短暫意識喪失','頭痛、胸痛、發燒、局部疼痛','抗凝血劑、近期藥物調整、行走輔具使用','頭部外傷、局部神經缺損、肢體變形','頭部外傷合併意識改變、休克、疑骨折','Mechanical fall; Orthostatic hypotension; Medication adverse effect; Infection','Intracranial hemorrhage; Hip fracture; Cardiac arrhythmia; Acute ischemic stroke','blood_cbc1 blood_renal blood_lyte1 blood_liver','依傷勢選擇頭部電腦斷層或骨骼X光','釐清跌倒前症狀與基線功能；未目擊跌倒不能預設為單純絆倒。'),
+('hyperglycemia','高血糖','異常檢驗','偶然發現、症狀就醫、已知長期、近期惡化','口渴、多尿、攝取減少、急性失水','腹痛、嘔吐、意識改變、呼吸喘','胰島素漏用、類固醇使用、近期感染','脫水徵象、深快呼吸','意識改變、休克、深快呼吸','Poorly controlled diabetes mellitus; Stress hyperglycemia; Medication-induced hyperglycemia','Diabetic ketoacidosis; Hyperosmolar hyperglycemic state; Sepsis','blood_renal blood_liver blood_lyte1 blood_lyte2 blood_gas blood_other','依感染源選擇影像','釐清基線、胰島素及感染誘因；評估酮體、酸鹼與滲透壓，缺少的檢驗需另補。'),
+('hyponatremia','低血鈉','異常檢驗','偶然發現、症狀就醫、已知長期、近期下降','嘔吐、腹瀉、攝取不足、大量飲水','頭痛、噁心、意識改變、抽搐','利尿劑、新增藥物、近期輸液','脫水徵象、周邊水腫','抽搐、昏迷、嚴重意識改變','Hypovolemic hyponatremia; Syndrome of inappropriate antidiuretic hormone secretion; Medication-associated hyponatremia','Severe symptomatic hyponatremia; Adrenal insufficiency; Hyperglycemia-associated translocational hyponatremia','blood_renal blood_liver blood_lyte1 blood_other urine','依臨床線索選擇影像','比較既有鈉值與下降時間，確認血糖及滲透壓；尿鈉與血尿滲透壓未在現有群組。'),
+('hyperkalemia','高血鉀','異常檢驗','偶然發現、症狀就醫、已知長期、近期上升','攝取增加、排尿減少、組織損傷','肌肉無力、心悸、胸痛','近期腎毒性藥物、保鉀利尿劑、補鉀藥物','心律不規則、肌力下降、低灌流徵象','心電圖異常、嚴重肌肉無力、血流動力不穩','Impaired renal potassium excretion; Medication-associated hyperkalemia; Pseudohyperkalemia','Life-threatening hyperkalemia; Cardiac arrhythmia; Rhabdomyolysis','blood_renal blood_lyte1 blood_lyte2 blood_gas blood_cardiac','依臨床線索選擇影像','確認心電圖與檢體溶血，依腎功能、藥物及酸鹼狀態判讀，不應因懷疑偽高鉀延誤評估。'),
+('acute_kidney_injury','急性腎損傷','異常檢驗','偶然發現、症狀就醫、已知長期、近期上升','尿量減少、攝取不足、嘔吐腹瀉、排尿困難','發燒、血尿、呼吸喘、下肢水腫','近期顯影劑、腎毒性藥物、近期手術','脫水徵象、膀胱膨隆、周邊水腫','無尿、高血鉀徵象、肺水腫、尿毒性意識改變','Prerenal azotemia; Acute tubular injury; Urinary tract obstruction; Drug-induced kidney injury','Obstructive uropathy with infection; Severe hyperkalemia; Rapidly progressive glomerulonephritis','blood_renal blood_lyte1 blood_lyte2 blood_gas urine','腎臟及膀胱超音波','比較基線肌酸酐與尿量、釐清時間及用藥；阻塞、尿沉渣與額外尿液檢驗需依情況評估。'),
+]
+for key,label,category,course,pattern,associated,history,exam,flags,main,must,labs,imaging,hint in _BATCH3:
+    first = '發現情境與病程' if category == '異常檢驗' else '發作與病程'
+    second = '症狀與可能原因' if category == '異常檢驗' else '表現與情境'
+    COMPLAINTS[key] = module(key,label,category,[h(key,('course',first),course),h(key,('pattern',second),pattern)], associated,history,exam,flags,main,must,labs,imaging,hint,free=[('details','時間、程度及補充')])
+
+# 常見併存主訴；僅供建議，並非診斷或必選。
+_RELATED = {
+ 'abdominal_pain':['gi_bleeding','nausea_vomiting'], 'altered_consciousness':['fever','focal_weakness','seizure'],
+ 'dizziness':['syncope','focal_weakness'], 'headache':['fever','altered_consciousness'],
+ 'focal_weakness':['altered_consciousness','dizziness'], 'seizure':['altered_consciousness','headache'],
+ 'palpitation':['chest_pain','syncope'], 'cough_hemoptysis':['dyspnea','fever'],
+ 'leg_edema':['dyspnea'], 'nausea_vomiting':['abdominal_pain','diarrhea'],
+ 'diarrhea':['abdominal_pain','nausea_vomiting'], 'jaundice':['abdominal_pain','fever'],
+ 'urinary_symptoms':['fever','back_flank_pain'], 'back_flank_pain':['urinary_symptoms','fever'],
+ 'abdominal_distension':['abdominal_pain','dyspnea'], 'dysphagia':['weight_loss','cough_hemoptysis'],
+ 'weight_loss':['fever','weakness'], 'anemia_bleeding_tendency':['gi_bleeding','weakness'],
+ 'skin_rash':['fever','joint_pain'], 'joint_pain':['fever','skin_rash'],
+ 'fall_elderly':['syncope','weakness'], 'hyperglycemia':['altered_consciousness','nausea_vomiting'],
+ 'hyponatremia':['altered_consciousness','seizure'], 'hyperkalemia':['weakness','palpitation'],
+ 'acute_kidney_injury':['urinary_symptoms','weakness'],
+}
+for _key, _related in _RELATED.items():
+    COMPLAINTS[_key]['related_complaints'] = _related
+
 COMPLAINT_ORDER = list(COMPLAINTS)
 
 def validate(complaints=None):

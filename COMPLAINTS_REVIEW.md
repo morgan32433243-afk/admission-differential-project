@@ -24,6 +24,17 @@
 | 黃疸（jaundice） | 腸胃肝膽 | 5 | 4 | 2 | 草稿，待醫師審閱 |
 | 排尿症狀（urinary_symptoms） | 腎泌尿 | 5 | 3 | 2 | 草稿，待醫師審閱 |
 | 背腰痛（back_flank_pain） | 腎泌尿 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 腹脹腹水（abdominal_distension） | 腸胃肝膽 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 吞嚥困難（dysphagia） | 腸胃肝膽 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 體重減輕（weight_loss） | 感染與全身 | 5 | 5 | 3 | 草稿，待醫師審閱 |
+| 貧血出血傾向（anemia_bleeding_tendency） | 血液腫瘤 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 皮疹（skin_rash） | 感染與全身 | 5 | 4 | 3 | 草稿，待醫師審閱 |
+| 關節痛腫（joint_pain） | 感染與全身 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 老年跌倒（fall_elderly） | 感染與全身 | 5 | 4 | 3 | 草稿，待醫師審閱 |
+| 高血糖（hyperglycemia） | 異常檢驗 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 低血鈉（hyponatremia） | 異常檢驗 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 高血鉀（hyperkalemia） | 異常檢驗 | 5 | 3 | 3 | 草稿，待醫師審閱 |
+| 急性腎損傷（acute_kidney_injury） | 異常檢驗 | 5 | 4 | 3 | 草稿，待醫師審閱 |
 
 ## 腹痛（abdominal_pain）
 
@@ -515,6 +526,270 @@
 **建議影像：** 依情況腎臟超音波或脊椎磁振造影
 
 **模型提示：** 區分腎絞痛及脊椎危險徵象，詢問會陰感覺與膀胱功能。
+
+## 腹脹腹水（abdominal_distension）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（abdominal_distension_course） | multi | 急性、漸進、反覆 |
+| 表現與情境（abdominal_distension_pattern） | multi | 腹圍增加、早飽、排氣減少 |
+| 伴隨症狀（abdominal_distension_associated） | tristate | 腹痛、發燒、嘔吐、呼吸喘 |
+| 相關病史與用藥（abdominal_distension_history） | tristate | 近期腹部手術、近期腹水引流 |
+| 理學檢查（abdominal_distension_exam） | tristate | 腹部膨隆、腹膜刺激徵、移動性濁音 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 休克、腹膜刺激徵、呼吸窘迫
+
+**主要鑑別：** Ascites；Constipation；Bowel obstruction
+
+**不可遺漏：** Spontaneous bacterial peritonitis；Perforated viscus；Mesenteric ischemia
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_liver、blood_lyte1、blood_coag
+
+**建議影像：** 腹部超音波、依情況腹部電腦斷層
+
+**模型提示：** 區分腹水、腸道脹氣及阻塞；有腹水且感染疑慮時確認腹水檢查。
+
+## 吞嚥困難（dysphagia）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（dysphagia_course） | multi | 急性、漸進、間歇 |
+| 表現與情境（dysphagia_pattern） | multi | 固體食物困難、液體困難、吞嚥起始困難、食物卡住 |
+| 伴隨症狀（dysphagia_associated） | tristate | 嗆咳、體重減輕、吞嚥疼痛 |
+| 相關病史與用藥（dysphagia_history） | tristate | 近期食道處置、頭頸部放射治療 |
+| 理學檢查（dysphagia_exam） | tristate | 口水無法吞嚥、構音障礙、局部神經缺損 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 無法吞口水、呼吸窘迫、突發神經缺損
+
+**主要鑑別：** Esophageal stricture；Esophageal motility disorder；Gastroesophageal reflux disease
+
+**不可遺漏：** Esophageal cancer；Acute ischemic stroke；Esophageal food impaction
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_lyte1
+
+**建議影像：** 依情況胸部電腦斷層或吞嚥攝影
+
+**模型提示：** 先區分口咽與食道性吞嚥困難，確認氣道與吸入風險。
+
+## 體重減輕（weight_loss）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（weight_loss_course） | multi | 急性、漸進、持續 |
+| 表現與情境（weight_loss_pattern） | multi | 食慾減少、攝取受限、體重下降 |
+| 伴隨症狀（weight_loss_associated） | tristate | 發燒、夜間盜汗、腹瀉、吞嚥困難 |
+| 相關病史與用藥（weight_loss_history） | tristate | 新增藥物、近期手術、生活環境改變 |
+| 理學檢查（weight_loss_exam） | tristate | 肌肉流失、淋巴結腫大、脫水徵象 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 嚴重脫水、意識改變、無法進食飲水
+
+**主要鑑別：** Malignancy；Hyperthyroidism；Depression；Medication adverse effect；Malnutrition
+
+**不可遺漏：** Tuberculosis；Occult malignancy；Adrenal insufficiency
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_liver、blood_lyte1、blood_other
+
+**建議影像：** 依臨床線索選擇胸部X光或腹部影像
+
+**模型提示：** 確認客觀體重變化、時間與基線，兼顧惡性腫瘤、感染、內分泌及社會因素。
+
+## 貧血出血傾向（anemia_bleeding_tendency）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（anemia_bleeding_tendency_course） | multi | 新發、已知長期、逐漸惡化 |
+| 表現與情境（anemia_bleeding_tendency_pattern） | multi | 瘀青、牙齦出血、月經量增加、糞便顏色變黑 |
+| 伴隨症狀（anemia_bleeding_tendency_associated） | tristate | 疲倦、呼吸喘、頭暈、體重減輕 |
+| 相關病史與用藥（anemia_bleeding_tendency_history） | tristate | 抗凝血劑、抗血小板藥、近期輸血 |
+| 理學檢查（anemia_bleeding_tendency_exam） | tristate | 蒼白、瘀點、活動性出血、淋巴結腫大 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 活動性大量出血、休克、胸痛或呼吸窘迫
+
+**主要鑑別：** Iron deficiency anemia；Anemia of chronic inflammation；Vitamin deficiency anemia
+
+**不可遺漏：** Acute blood loss；Hemolytic anemia；Acute leukemia；Thrombotic thrombocytopenic purpura
+
+**建議檢驗分組：** blood_cbc1、blood_cbc2、blood_cbc3、blood_cbc4、blood_renal、blood_liver、blood_coag、blood_other
+
+**建議影像：** 依出血部位及病因選擇影像
+
+**模型提示：** 比較基線與變化速度，區分出血、溶血及生成不足；缺乏的鐵與溶血檢驗需另行處理。
+
+## 皮疹（skin_rash）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（skin_rash_course） | multi | 突發、漸進、反覆 |
+| 表現與情境（skin_rash_pattern） | multi | 局部、廣泛、紫斑、水泡、黏膜受累 |
+| 伴隨症狀（skin_rash_associated） | tristate | 發燒、疼痛、搔癢、呼吸困難 |
+| 相關病史與用藥（skin_rash_history） | tristate | 新增藥物、近期抗生素、近期接觸史 |
+| 理學檢查（skin_rash_exam） | tristate | 皮膚剝落、局部紅熱 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 黏膜受累合併皮膚剝落、紫斑合併休克、呼吸困難
+
+**主要鑑別：** Drug eruption；Urticaria；Cellulitis；Contact dermatitis
+
+**不可遺漏：** Stevens-Johnson syndrome；Necrotizing soft tissue infection；Meningococcemia；Anaphylaxis
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_liver、blood_inflam
+
+**建議影像：** 依深部感染疑慮選擇影像
+
+**模型提示：** 核對新藥與起疹時間，評估黏膜、全身毒性及皮膚疼痛程度。
+
+## 關節痛腫（joint_pain）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（joint_pain_course） | multi | 急性、漸進、反覆 |
+| 表現與情境（joint_pain_pattern） | multi | 單一關節、多個關節、對稱分布 |
+| 伴隨症狀（joint_pain_associated） | tristate | 發燒、皮疹、外傷、活動受限 |
+| 相關病史與用藥（joint_pain_history） | tristate | 近期關節注射、人工關節、近期感染 |
+| 理學檢查（joint_pain_exam） | tristate | 關節紅熱腫、局部傷口 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 發燒合併急性單關節腫痛、敗血症徵象
+
+**主要鑑別：** Crystal-induced arthritis；Osteoarthritis；Rheumatoid arthritis
+
+**不可遺漏：** Septic arthritis；Gonococcal arthritis；Necrotizing soft tissue infection
+
+**建議檢驗分組：** blood_cbc1、blood_inflam、blood_renal
+
+**建議影像：** 依情況關節X光或超音波
+
+**模型提示：** 先區分單關節與多關節；疑感染性關節炎時需考慮關節液檢驗，不能單靠血液檢查排除。
+
+## 老年跌倒（fall_elderly）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（fall_elderly_course） | multi | 目擊跌倒、無人目擊、反覆跌倒 |
+| 表現與情境（fall_elderly_pattern） | multi | 絆倒、起身後跌倒、短暫意識喪失 |
+| 伴隨症狀（fall_elderly_associated） | tristate | 頭痛、胸痛、發燒、局部疼痛 |
+| 相關病史與用藥（fall_elderly_history） | tristate | 抗凝血劑、近期藥物調整、行走輔具使用 |
+| 理學檢查（fall_elderly_exam） | tristate | 頭部外傷、局部神經缺損、肢體變形 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 頭部外傷合併意識改變、休克、疑骨折
+
+**主要鑑別：** Mechanical fall；Orthostatic hypotension；Medication adverse effect；Infection
+
+**不可遺漏：** Intracranial hemorrhage；Hip fracture；Cardiac arrhythmia；Acute ischemic stroke
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_lyte1、blood_liver
+
+**建議影像：** 依傷勢選擇頭部電腦斷層或骨骼X光
+
+**模型提示：** 釐清跌倒前症狀與基線功能；未目擊跌倒不能預設為單純絆倒。
+
+## 高血糖（hyperglycemia）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發現情境與病程（hyperglycemia_course） | multi | 偶然發現、症狀就醫、已知長期、近期惡化 |
+| 症狀與可能原因（hyperglycemia_pattern） | multi | 口渴、多尿、攝取減少、急性失水 |
+| 伴隨症狀（hyperglycemia_associated） | tristate | 腹痛、嘔吐、意識改變、呼吸喘 |
+| 相關病史與用藥（hyperglycemia_history） | tristate | 胰島素漏用、類固醇使用、近期感染 |
+| 理學檢查（hyperglycemia_exam） | tristate | 脫水徵象、深快呼吸 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 意識改變、休克、深快呼吸
+
+**主要鑑別：** Poorly controlled diabetes mellitus；Stress hyperglycemia；Medication-induced hyperglycemia
+
+**不可遺漏：** Diabetic ketoacidosis；Hyperosmolar hyperglycemic state；Sepsis
+
+**建議檢驗分組：** blood_renal、blood_liver、blood_lyte1、blood_lyte2、blood_gas、blood_other
+
+**建議影像：** 依感染源選擇影像
+
+**模型提示：** 釐清基線、胰島素及感染誘因；評估酮體、酸鹼與滲透壓，缺少的檢驗需另補。
+
+## 低血鈉（hyponatremia）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發現情境與病程（hyponatremia_course） | multi | 偶然發現、症狀就醫、已知長期、近期下降 |
+| 症狀與可能原因（hyponatremia_pattern） | multi | 嘔吐、腹瀉、攝取不足、大量飲水 |
+| 伴隨症狀（hyponatremia_associated） | tristate | 頭痛、噁心、意識改變、抽搐 |
+| 相關病史與用藥（hyponatremia_history） | tristate | 利尿劑、新增藥物、近期輸液 |
+| 理學檢查（hyponatremia_exam） | tristate | 脫水徵象、周邊水腫 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 抽搐、昏迷、嚴重意識改變
+
+**主要鑑別：** Hypovolemic hyponatremia；Syndrome of inappropriate antidiuretic hormone secretion；Medication-associated hyponatremia
+
+**不可遺漏：** Severe symptomatic hyponatremia；Adrenal insufficiency；Hyperglycemia-associated translocational hyponatremia
+
+**建議檢驗分組：** blood_renal、blood_liver、blood_lyte1、blood_other、urine
+
+**建議影像：** 依臨床線索選擇影像
+
+**模型提示：** 比較既有鈉值與下降時間，確認血糖及滲透壓；尿鈉與血尿滲透壓未在現有群組。
+
+## 高血鉀（hyperkalemia）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發現情境與病程（hyperkalemia_course） | multi | 偶然發現、症狀就醫、已知長期、近期上升 |
+| 症狀與可能原因（hyperkalemia_pattern） | multi | 攝取增加、排尿減少、組織損傷 |
+| 伴隨症狀（hyperkalemia_associated） | tristate | 肌肉無力、心悸、胸痛 |
+| 相關病史與用藥（hyperkalemia_history） | tristate | 近期腎毒性藥物、保鉀利尿劑、補鉀藥物 |
+| 理學檢查（hyperkalemia_exam） | tristate | 心律不規則、肌力下降、低灌流徵象 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 心電圖異常、嚴重肌肉無力、血流動力不穩
+
+**主要鑑別：** Impaired renal potassium excretion；Medication-associated hyperkalemia；Pseudohyperkalemia
+
+**不可遺漏：** Life-threatening hyperkalemia；Cardiac arrhythmia；Rhabdomyolysis
+
+**建議檢驗分組：** blood_renal、blood_lyte1、blood_lyte2、blood_gas、blood_cardiac
+
+**建議影像：** 依臨床線索選擇影像
+
+**模型提示：** 確認心電圖與檢體溶血，依腎功能、藥物及酸鹼狀態判讀，不應因懷疑偽高鉀延誤評估。
+
+## 急性腎損傷（acute_kidney_injury）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發現情境與病程（acute_kidney_injury_course） | multi | 偶然發現、症狀就醫、已知長期、近期上升 |
+| 症狀與可能原因（acute_kidney_injury_pattern） | multi | 尿量減少、攝取不足、嘔吐腹瀉、排尿困難 |
+| 伴隨症狀（acute_kidney_injury_associated） | tristate | 發燒、血尿、呼吸喘、下肢水腫 |
+| 相關病史與用藥（acute_kidney_injury_history） | tristate | 近期顯影劑、腎毒性藥物、近期手術 |
+| 理學檢查（acute_kidney_injury_exam） | tristate | 脫水徵象、膀胱膨隆、周邊水腫 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 無尿、高血鉀徵象、肺水腫、尿毒性意識改變
+
+**主要鑑別：** Prerenal azotemia；Acute tubular injury；Urinary tract obstruction；Drug-induced kidney injury
+
+**不可遺漏：** Obstructive uropathy with infection；Severe hyperkalemia；Rapidly progressive glomerulonephritis
+
+**建議檢驗分組：** blood_renal、blood_lyte1、blood_lyte2、blood_gas、urine
+
+**建議影像：** 腎臟及膀胱超音波
+
+**模型提示：** 比較基線肌酸酐與尿量、釐清時間及用藥；阻塞、尿沉渣與額外尿液檢驗需依情況評估。
 
 ## 待醫師決定
 
