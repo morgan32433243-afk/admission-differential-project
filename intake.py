@@ -125,6 +125,17 @@ def social_text(choice, detail):
         return f'quit for {detail} years' if detail.replace('.', '', 1).isdigit() else f'quit ({detail})'
     return f'{choice} ({detail})' if detail else choice
 
+def _complaints():
+    # complaints.py 匯入本檔的 SECTIONS；延遲匯入避免循環。
+    import complaints
+    return complaints
+
+# 舊腹痛相關病史與共用疾病史重疊：相關病史標「無」但共用疾病史有勾 → 列入需確認。
+PMH_OVERLAP = {'肝膽疾病': ['肝硬化', 'B型肝炎', 'C型肝炎', '肝癌'], '腸胃疾病': ['胃癌', '大腸直腸癌']}
+# 主訴模組的用藥問題標「無」，但疾病史治療選了同類藥 → 需確認。
+DRUG_OVERLAP = {'抗凝血劑': ['Anticoagulant (DOAC)', 'Anticoagulant (warfarin)', 'Anticoagulant'],
+                '抗血小板藥': ['Antiplatelet', 'On DAPT']}
+
 @dataclass
 class Intake:
     selections: dict = field(default_factory=dict)
@@ -135,6 +146,108 @@ class Intake:
     treatments: dict = field(default_factory=dict)
     qualitative: dict = field(default_factory=dict)
     cultures: dict = field(default_factory=dict)
+    # 主訴（依點選順序）。預設腹痛：沿用舊「腹痛測試／腹痛總覽測試」行為；「新病人」入口會清空。
+    complaints: list = field(default_factory=lambda: ['abdominal_pain'])
+
+    def set_complaints(self, keys):
+        c = _complaints()
+        if any(k not in c.COMPLAINTS for k in keys) or len(set(keys)) != len(keys):
+            raise ValueError('無效主訴')
+        # 取消主訴不刪答案：重新勾回時資料仍在；摘要只列目前主訴。
+        self.complaints = list(keys)
+
+    def section_def(self, key):
+        """回傳 (title, options, type)；支援舊 SECTIONS 與主訴模組（含三態的 _no 夥伴）。"""
+        legacy = next((s for s in SECTIONS if s[0] == key), None)
+        if legacy:
+            _, section = _complaints().find_section(key)
+            return legacy[1], legacy[2], section['type'] if section else 'multi'
+        base = key[:-3] if key.endswith('_no') else key
+        _, section = _complaints().find_section(base)
+        if not section or (base != key and section['type'] != 'tristate'):
+            return None
+        options = section['options']
+        if base != key:
+            options = [o for o in options if o not in _complaints().NOT_NEGATABLE]
+        return section['title'], options, section['type']
+
+    def toggle_option(self, key, option):
+        """multi／single：點選切換。single 只保留一項；腹痛「無放射」與其他放射互斥。"""
+        title, options, kind = self.section_def(key) or (None, [], None)
+        if option not in options or kind == 'tristate':
+            raise ValueError('無效選項')
+        yes = list(self.selections.get(key, []))
+        if option in yes:
+            yes.remove(option)
+        elif kind == 'single' or (key == 'radiation' and option == '無放射'):
+            yes = [option]
+        else:
+            if key == 'radiation' and '無放射' in yes:
+                yes.remove('無放射')
+            yes.append(option)
+        self.set_selection(key, yes)
+
+    def tristate(self, key, option):
+        if option in self.selections.get(key, []):
+            return '有'
+        if option in self.selections.get(key + '_no', []):
+            return '無'
+        return '未知'
+
+    def cycle_tristate(self, key, option):
+        """未知 → 有 → 無 → 未知；「其他／不確定」只有 未知 ↔ 有。"""
+        definition = self.section_def(key)
+        if not definition or definition[2] != 'tristate' or option not in definition[1]:
+            raise ValueError('無效選項')
+        yes = list(self.selections.get(key, []))
+        no = list(self.selections.get(key + '_no', []))
+        if option in yes:
+            yes.remove(option)
+            if option not in _complaints().NOT_NEGATABLE:
+                no.append(option)
+        elif option in no:
+            no.remove(option)
+        else:
+            yes.append(option)
+        self.selections[key], self.selections[key + '_no'] = yes, no
+
+    def answered(self, complaint):
+        """該主訴已填的區段數＋補充欄數（用於介面顯示與已取消主訴的保留提示）。"""
+        c = _complaints()
+        n = sum(1 for s in c.sections(complaint)
+                if self.selections.get(s['key']) or self.selections.get(s['key'] + '_no'))
+        return n + sum(1 for k, _ in c.notes_fields(complaint) if k != 'other' and self.values.get(k))
+
+    def conflicts(self):
+        """可能矛盾：只提示，不自動改資料。"""
+        c, out = _complaints(), []
+        marks = {}
+        for complaint in self.complaints:
+            for s in c.sections(complaint):
+                for o in self.selections.get(s['key'], []):
+                    marks.setdefault(o, set()).add('有')
+                for o in self.selections.get(s['key'] + '_no', []):
+                    marks.setdefault(o, set()).add('無')
+                    parts = {p.strip() for p in o.replace('或', '、').split('、')}
+                    for other in self.complaints:
+                        if other != complaint and parts & set(c.COMPLAINT_TERMS.get(other, [])):
+                            out.append(f"已選主訴「{c.COMPLAINTS[other]['label']}」，但{c.COMPLAINTS[complaint]['label']}的「{o}」標為無")
+        out += [f'「{o}」在不同主訴中同時標為有與無' for o, v in marks.items() if v == {'有', '無'} and o not in c.NOT_NEGATABLE]
+        if 'abdominal_pain' in self.complaints:
+            denied = self.selections.get('history_no', [])
+            for item, diseases in PMH_OVERLAP.items():
+                hit = [d for d in diseases if d in self.selected_diseases()]
+                if item in denied and hit:
+                    out.append(f"相關病史「{item}」標為無，但疾病史勾選了 {'、'.join(hit)}")
+            if '腹部手術' in denied and self.values.get('surgery'):
+                out.append('相關病史「腹部手術」標為無，但手術史有填寫；請確認手術部位')
+        treatments = {o for r in self.treatments.values() for o in r['options']}
+        for complaint in self.complaints:
+            for s in c.sections(complaint):
+                for item, drugs in DRUG_OVERLAP.items():
+                    if item in self.selections.get(s['key'] + '_no', []) and treatments & set(drugs):
+                        out.append(f"「{item}」標為無，但疾病史治療有 {'、'.join(sorted(treatments & set(drugs)))}")
+        return list(dict.fromkeys(out))
 
     def set_culture(self, key, state, detail=''):
         if key not in CULTURES or state not in CULTURE_STATES:
@@ -213,8 +326,8 @@ class Intake:
         self.demographics['sex'] = value
 
     def set_selection(self, key, values):
-        section = next((s for s in SECTIONS if s[0] == key), None)
-        if not section or not set(values).issubset(section[2]):
+        section = self.section_def(key)
+        if not section or not set(values).issubset(section[1]):
             raise ValueError("無效選項")
         if "無放射" in values and len(values) > 1:
             raise ValueError("無放射不能與其他放射位置同時選擇")
@@ -247,7 +360,7 @@ class Intake:
         self.measurements.update(clean)
 
     def set_values(self, values):
-        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "surgery", "medication", "allergy", "personal_history", "exam_notes", "imaging"}
+        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "surgery", "medication", "allergy", "personal_history", "exam_notes", "imaging"} | _complaints().free_text_keys()
         if not set(values).issubset(allowed):
             raise ValueError("無效欄位")
         pain = values.get("pain", "").strip()
@@ -261,7 +374,9 @@ class Intake:
         self.values.update({k: v.strip() for k, v in values.items()})
 
     def summary(self):
-        lines = ["【基本資料與主訴】", "主訴：腹痛（虛構案例）"]
+        c = _complaints()
+        labels = '、'.join(c.COMPLAINTS[k]['label'] for k in self.complaints) or '未選'
+        lines = ["【基本資料與主訴】", f"主訴：{labels}（虛構案例）"]
         def measure(keys):
             for key in keys:
                 record = self.measurements.get(key)
@@ -271,20 +386,30 @@ class Intake:
         def value(key, label):
             lines.append(f"{label}：{self.values.get(key) or '未知／未提供'}")
         def section(key):
-            _, title, _ = next(s for s in SECTIONS if s[0] == key)
+            title = self.section_def(key)[0]
             yes = self.selections.get(key, [])
             no = self.selections.get(key + '_no', [])
             lines.append(f"{title}：{'、'.join(yes) if yes else '未知／未詢問'}")
             if no:
-                negative_title = next((t for k, t, _ in SECTIONS if k == key + '_no'), title + '明確陰性')
+                default = ('明確沒有｜' if key.endswith('exam') else '明確否認｜') + title
+                negative_title = next((t for k, t, _ in SECTIONS if k == key + '_no'), default)
                 lines.append(f"{negative_title}：{'、'.join(no)}")
         measure(['age'])
         lines.append("性別（病史記錄）：" + self.demographics.get('sex', '未選'))
         lines.append("【Present illness】")
-        for key in ('location', 'quality', 'onset', 'course', 'precipitating', 'exacerbating', 'relieving', 'radiation', 'associated'):
-            section(key)
-        value('pain', 'Q｜疼痛程度（0–10）')
-        value('duration', '發作時間／病程')
+        if not self.complaints:
+            lines.append('主訴未選；Present illness 未知')
+        for complaint in self.complaints:
+            lines.append(f"〔{c.COMPLAINTS[complaint]['label']}〕")
+            for s in c.sections(complaint):
+                section(s['key'])
+            for key, label in c.notes_fields(complaint):
+                if key == 'pain':
+                    label = 'Q｜疼痛程度（0–10）'
+                elif key == 'duration':
+                    label = '發作時間／病程'
+                if key != 'other':
+                    value(key, label)
         value('other', '其他補充及明確陰性')
         lines.append('【疾病史】')
         for key in ('pmh_chronic', 'pmh_cancer'):
@@ -292,10 +417,10 @@ class Intake:
             chosen = [self.disease_with_treatment(d) for d in self.selections.get(key, [])]
             lines.append(f"{title}：{'、'.join(chosen) if chosen else '未勾選'}")
         value('disease_history', '其他疾病／癌症細節')
-        section('history')
+        abdominal = 'abdominal_pain' in self.complaints
         for key, label in DEFAULT_NONE.items():
             detail = self.values.get(key)
-            if not detail and key == 'surgery' and '腹部手術' in self.selections.get('history', []):
+            if not detail and key == 'surgery' and abdominal and '腹部手術' in self.selections.get('history', []):
                 detail = '有腹部手術（細節未填）'
             lines.append(f"{label}：{detail or '無'}")
         lines.append('【個人病史】')
@@ -304,7 +429,8 @@ class Intake:
         lines.append('【TOCC】')
         lines.extend(self.social_line(key) for key in TOCC)
         lines.append('【理學檢查與生命徵象】')
-        section('exam')
+        if self.complaints:
+            lines.append('各主訴的理學檢查見 Present illness')
         value('exam_notes', '理學檢查補充')
         measure(['sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2'])
         value('vitals', '生命徵象補充')
@@ -319,7 +445,15 @@ class Intake:
         lines.extend(self.culture_line(k) for k in CULTURES if k in self.cultures)
         if not self.cultures:
             lines.append('微生物培養：未知／未送')
-        lines.append('【影像檢查】')
-        value('imaging', '影像種類、時間及結果')
+        lines.append('【影像與其他檢查】')
+        value('imaging', '影像、心電圖等：種類、時間及結果')
+        uncovered = list(dict.fromkeys(t for k in self.complaints for t in c.UNCOVERED_TESTS.get(k, [])))
+        if uncovered:
+            lines.append('【本工具未設欄位的檢查】')
+            lines.append(f"{'、'.join(uncovered)}：無結構化欄位，結果未知（已做請寫在影像與其他檢查）；不代表未做或正常")
+        conflicts = self.conflicts()
+        if conflicts:
+            lines.append('【需確認：可能矛盾】')
+            lines.extend('- ' + x for x in conflicts)
         lines.append('未填項目為未知，不能視為陰性。')
         return "\n".join(lines)

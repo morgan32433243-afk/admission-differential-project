@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 from intake import Intake, SECTIONS, MEASURES
 from model_runner import generate
+from complaints import model_context
 
 TOKEN = os.environ.get("ADMISSION_DISCORD_BOT_TOKEN")
 USER_ID = os.environ.get("ADMISSION_DISCORD_USER_ID")
@@ -207,7 +208,7 @@ class IntakeView(discord.ui.View):
         await interaction.response.defer(thinking=True, ephemeral=True)
         try:
             async with model_lock:
-                sections = await asyncio.to_thread(generate, snapshot, engine)
+                sections = await asyncio.to_thread(generate, snapshot + model_context(self.case.complaints), engine)
             lines = [f'虛構案例｜{engine} 初步鑑別（需人工審閱；不可遺漏清單不代表完整排除）']
             if snapshot != self.case.summary():
                 lines.append('注意：產生期間收案資料已變更；此結果依舊摘要產生，請重新確認並產生。')

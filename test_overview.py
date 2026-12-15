@@ -20,9 +20,12 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('補充資料', summary)
 
     async def test_shared_case_tristate_and_ownership(self):
+        from overview_prototype import ComplaintPanel
         controller, panels = make_overview(12)
-        panel = next(p for p in panels if p.key == 'associated')
-        button = next(b for b in panel.children if b.option == '發燒')
+        panel = ComplaintPanel(controller)
+        panel.index = 8  # 腹痛 A｜伴隨症狀
+        panel.rebuild()
+        button = next(b for b in panel.children if getattr(b, 'label', '') == '未知｜發燒')
         class Response:
             async def edit_message(self, **kwargs): pass
             async def send_message(self, *args, **kwargs): pass
@@ -35,12 +38,12 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         await button.callback(interaction)
         self.assertNotIn('發燒', controller.case.selections['associated_no'])
         self.assertFalse(await panel.interaction_check(SimpleNamespace(user=SimpleNamespace(id=13), response=Response())))
-        controller.stop()
+        controller.stop(); panel.stop()
         for p in panels: p.stop()
 
     async def test_all_panels_fit_discord_legacy_view(self):
         controller, panels = make_overview(12)
-        self.assertEqual(len(panels), len(PANELS))
+        self.assertEqual([p.key for p in panels], ['pmh_chronic', 'pmh_cancer'])
         self.assertTrue(all(len(p.children) <= 25 for p in panels))
         self.assertIn('Q｜時間與病程', controller.case.summary())
         controller.stop()
@@ -54,8 +57,12 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller = sent[-1][1]
         self.assertTrue(all(view.controller is controller for _, view in sent[1:-1]))
         labels = [message for message, _ in sent[1:]]
-        self.assertLess(next(i for i, v in enumerate(labels) if 'TOCC' in v), next(i for i, v in enumerate(labels) if '抽血與尿液' in v))
-        self.assertLess(next(i for i, v in enumerate(labels) if '抽血與尿液' in v), next(i for i, v in enumerate(labels) if '影像檢查' in v))
+        index = lambda text: next(i for i, v in enumerate(labels) if text in v)
+        self.assertLess(index('## 主訴'), index('## Present illness'))
+        self.assertLess(index('## Present illness'), index('疾病史｜慢性病'))
+        self.assertLess(index('## TOCC'), index('## 抽血與尿液'))
+        self.assertLess(index('## 抽血與尿液'), index('## 影像與其他檢查'))
+        self.assertLessEqual(len(sent), 20)
         for _, view in sent:
             if view: view.stop()
 

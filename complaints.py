@@ -197,3 +197,66 @@ def validate(complaints=None):
         if not m['red_flags'] or any(not x for x in m['red_flags']): err('missing red flags')
         if any(k not in data for k in m['related_complaints']): err('unknown related complaint')
     return errors
+
+# ---- 介面整合（Claude Code 2026-12-15）----
+# 本工具沒有欄位的檢查：只作提醒，摘要中標示「未設欄位、結果未知」，不可視為已納入或正常。
+UNCOVERED_TESTS = {
+    'chest_pain': ['心電圖'], 'syncope': ['心電圖'], 'palpitation': ['心電圖'], 'hyperkalemia': ['心電圖'],
+    'gi_bleeding': ['血型及交叉試驗'], 'anemia_bleeding_tendency': ['血型及交叉試驗', '鐵學檢查', '溶血檢查（網狀紅血球、haptoglobin）'],
+    'hyponatremia': ['血清滲透壓', '尿滲透壓', '尿鈉'], 'hyperglycemia': ['血清滲透壓'],
+    'acute_kidney_injury': ['尿鈉', '尿肌酸酐'],
+}
+# 有欄位但不在抽血數值分組：提示到哪一區記錄。
+ELSEWHERE_TESTS = {
+    'fever': ['培養→「微生物培養」區', '快篩→「快篩」區'],
+    'urinary_symptoms': ['尿液培養→「微生物培養」區', '尿 Nitrite→「抽血與尿液」區'],
+    'abdominal_pain': ['驗孕→「抽血與尿液」區'], 'nausea_vomiting': ['驗孕→「抽血與尿液」區'],
+}
+# 主訴本身對應的症狀詞：其他模組把同一症狀標成「無」時列為需確認。
+COMPLAINT_TERMS = {
+    'abdominal_pain': ['腹痛'], 'dyspnea': ['呼吸喘'], 'fever': ['發燒'], 'chest_pain': ['胸痛'],
+    'altered_consciousness': ['意識改變'], 'gi_bleeding': ['血便', '黑便', '吐血'], 'syncope': ['暈厥'],
+    'dizziness': ['頭暈'], 'headache': ['頭痛'], 'focal_weakness': ['局部無力'], 'seizure': ['抽搐'],
+    'palpitation': ['心悸'], 'cough_hemoptysis': ['咳嗽', '咳血'], 'leg_edema': ['下肢腫脹'],
+    'nausea_vomiting': ['噁心', '嘔吐'], 'diarrhea': ['腹瀉'], 'jaundice': ['黃疸'],
+    'urinary_symptoms': ['排尿症狀', '血尿'], 'back_flank_pain': ['側腹痛'], 'abdominal_distension': ['腹脹'],
+    'dysphagia': ['吞嚥困難'], 'weight_loss': ['體重減輕'], 'skin_rash': ['皮疹'], 'joint_pain': ['關節痛'],
+}
+# 腹痛舊資料的 4 個 '_no' 夥伴區段沿用 SECTIONS；這兩個選項是「其他／不確定」，只能 未知 ↔ 有。
+NOT_NEGATABLE = {'其他', '不確定'}
+
+def sections(key):
+    m = COMPLAINTS[key]
+    return sum((m[p] for p in ('hpi', 'associated', 'history', 'exam')), [])
+
+def find_section(section_key):
+    for key in COMPLAINTS:
+        for s in sections(key):
+            if s['key'] == section_key:
+                return key, s
+    return None, None
+
+def notes_fields(key):
+    """補充說明表單欄位（≤5）。腹痛沿用舊欄位 pain／duration；所有主訴共用 other。"""
+    if key == 'abdominal_pain':
+        fields = [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程')]
+    else:
+        fields = list(COMPLAINTS[key]['free_text'])
+    return fields + [('other', '其他補充及明確陰性（各主訴共用）')]
+
+def free_text_keys():
+    return {k for m in COMPLAINTS.values() for k, _ in m['free_text']}
+
+def model_context(keys):
+    """附在送模型的摘要之後；草稿提醒，不是病人資料。"""
+    if not keys:
+        return ''
+    lines = ['\n\nCHIEF-COMPLAINT CHECKLIST (unvalidated draft reminders written in advance, NOT patient findings; '
+             'use only to avoid omissions, never as evidence for or against a diagnosis):']
+    for key in keys:
+        m = COMPLAINTS[key]
+        lines.append(f"- {m['label']}: commonly considered {'; '.join(m['differentials']['main'])}. "
+                     f"Must-not-miss candidates: {'; '.join(m['differentials']['must_not_miss'])}. Note: {m['model_hint']}")
+        if key in UNCOVERED_TESTS:
+            lines.append(f"  Not captured by this form (result unknown unless written in notes): {'、'.join(UNCOVERED_TESTS[key])}")
+    return '\n'.join(lines)

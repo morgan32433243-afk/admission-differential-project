@@ -4,6 +4,7 @@ from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal, GROUPS
 from intake import MEASURES, QUALITATIVE, RAPID_TESTS, CULTURES, CULTURE_STATES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
 import asyncio
+import complaints as cm
 
 TRISTATE = {'associated', 'history', 'exam'}
 PANELS = [section for section in SECTIONS if not section[0].endswith('_no')]
@@ -98,7 +99,9 @@ class BasicsPanel(discord.ui.View):
         def show(key):
             record = case.measurements.get(key)
             return f"{record['value']:g} {record['unit']}" if record else '未填'
-        return h('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
+        chosen = '、'.join(cm.COMPLAINTS[k]['label'] for k in case.complaints) or '未選（在下方「主訴」選）'
+        return h('【基本資料與主訴｜虛構案例】\n'
+                f"主訴：{chosen}\n"
                 f"年齡：{show('age')}｜性別：{case.demographics.get('sex', '未選')}\n"
                 '先選年齡區間再選歲數（或手動輸入），再選性別；空白為未知。')
 
@@ -198,8 +201,10 @@ class Panel(discord.ui.View):
             return h(f'【{self.title}】點選切換：未知 → 有 → 無 → 未知')
         return h(f'【{self.title}】點選選取或取消；未選為未知')
 
-def make_overview(owner):
+def make_overview(owner, complaints=None):
     controller = IntakeView(owner)
+    if complaints is not None:
+        controller.case.set_complaints(complaints)
     controller.overview_message = None
     controller.overview_lock = asyncio.Lock()
     async def refresh_overview(interaction):
@@ -213,7 +218,8 @@ def make_overview(owner):
             controller.remove_item(item)
         elif isinstance(item, discord.ui.Button) and item.label in ('上一頁', '下一頁'):
             controller.remove_item(item)
-    return controller, [(PmhPanel if section[0] in PMH_KEYS else Panel)(controller, section) for section in PANELS]
+    # 主訴相關區段（含腹痛 LQQOPERA、伴隨症狀、相關病史、理學檢查）改由 ComplaintPanel 原地分頁呈現。
+    return controller, [PmhPanel(controller, section) for section in PANELS if section[0] in PMH_KEYS]
 
 class NotesModal(discord.ui.Modal):
     def __init__(self, controller, title, fields):
@@ -619,33 +625,278 @@ class MeasurePanel(discord.ui.View):
             return False
         return True
 
-async def send_overview(channel, owner):
-    controller, panels = make_overview(owner)
+class _OwnerView(discord.ui.View):
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
+class ComplaintPicker(_OwnerView):
+    """主訴：先選分類（7 類），再在該分類多選主訴；可跨分類累加。取消主訴不刪除已填答案。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.message = None
+        self.category = None
+        self.rebuild()
+
+    def rebuild(self):
+        self.clear_items()
+        case = self.controller.case
+        if self.category is None and case.complaints:
+            self.category = cm.COMPLAINTS[case.complaints[-1]]['category']
+        counts = {c: sum(cm.COMPLAINTS[k]['category'] == c for k in case.complaints) for c in cm.CATEGORIES}
+        category = discord.ui.Select(placeholder='① 選分類', row=0, options=[
+            discord.SelectOption(label=c + (f'｜已選 {counts[c]}' if counts[c] else ''), value=c, default=c == self.category)
+            for c in cm.CATEGORIES])
+        async def choose_category(interaction):
+            self.category = category.values[0]
+            self.rebuild()
+            await interaction.response.edit_message(content=self.heading(), view=self)
+        category.callback = choose_category
+        self.add_item(category)
+        if self.category is None:
+            self.add_item(discord.ui.Select(placeholder='② 先選分類，再勾主訴', row=1, disabled=True,
+                                            options=[discord.SelectOption(label='請先選分類', value='none')]))
+        else:
+            keys = [k for k in cm.COMPLAINT_ORDER if cm.COMPLAINTS[k]['category'] == self.category]
+            menu = discord.ui.Select(placeholder=f'② 勾選{self.category}主訴（可複選）', row=1, min_values=0, max_values=len(keys),
+                                     options=[discord.SelectOption(label=cm.COMPLAINTS[k]['label'], value=k, default=k in case.complaints)
+                                              for k in keys])
+            async def choose(interaction, keys=keys):
+                chosen = set(menu.values)
+                kept = [k for k in case.complaints if k not in keys or k in chosen]
+                await self.apply(interaction, kept + [k for k in keys if k in chosen and k not in kept])
+            menu.callback = choose
+            self.add_item(menu)
+        related = [r for k in case.complaints for r in cm.COMPLAINTS[k]['related_complaints'] if r not in case.complaints]
+        for key in list(dict.fromkeys(related))[:5]:
+            button = discord.ui.Button(label='＋' + cm.COMPLAINTS[key]['label'], style=discord.ButtonStyle.secondary, row=2)
+            async def add(interaction, key=key):
+                self.category = cm.COMPLAINTS[key]['category']
+                await self.apply(interaction, case.complaints + [key])
+            button.callback = add
+            self.add_item(button)
+
+    async def apply(self, interaction, keys):
+        self.controller.case.set_complaints(keys)
+        self.rebuild()
+        await interaction.response.edit_message(content=self.heading(), view=self)
+        for callback in self.controller.on_complaints_change:
+            await callback()
+        await self.controller.after_case_change(interaction)
+
+    def heading(self):
+        case = self.controller.case
+        chosen = '、'.join(cm.COMPLAINTS[k]['label'] for k in case.complaints) or '未選'
+        lines = [f'【主訴】已選：{chosen}',
+                 '先選分類再勾主訴，可跨分類複選；取消主訴不刪除已填答案，重新勾回即恢復。']
+        hidden = [cm.COMPLAINTS[k]['label'] for k in cm.COMPLAINT_ORDER if k not in case.complaints and case.answered(k)]
+        if hidden:
+            lines.append('已取消但保留答案（不列入摘要）：' + '、'.join(hidden))
+        if case.complaints:
+            lines.append('灰色「＋」按鈕＝常一起評估的主訴，點一下加入。')
+        lines.append('模組內容為草稿，尚未經臨床驗證。')
+        return h('\n'.join(lines))
+
+class ComplaintNotesModal(discord.ui.Modal):
+    def __init__(self, panel):
+        label = cm.COMPLAINTS[panel.current]['label']
+        super().__init__(title=f'{label}｜補充說明（虛構案例）'[:45], timeout=600)
+        self.panel = panel
+        self.fields = {}
+        for key, text in cm.notes_fields(panel.current):
+            item = discord.ui.TextInput(label=text[:45], required=False, style=discord.TextStyle.paragraph,
+                                        max_length=500, default=panel.controller.case.values.get(key) or None)
+            self.fields[key] = item
+            self.add_item(item)
+
+    async def on_submit(self, interaction):
+        try:
+            self.panel.controller.case.set_values({k: str(v) for k, v in self.fields.items()})
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc) + '；未儲存，請重新輸入。', ephemeral=True)
+            return
+        await self.panel.show(interaction)
+        await self.panel.controller.after_case_change(interaction)
+
+class ComplaintPanel(_OwnerView):
+    """Present illness：所選主訴的區段在同一則訊息原地分頁（不另發訊息，iPhone 不跳動）。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.message = None
+        self.current = None
+        self.index = 0
+        self.rebuild()
+
+    def sync(self):
+        complaints = self.controller.case.complaints
+        if self.current not in complaints:
+            self.current, self.index = (complaints[0] if complaints else None), 0
+
+    def section(self):
+        return cm.sections(self.current)[self.index]
+
+    def answers(self, s):
+        case = self.controller.case
+        yes, no = case.selections.get(s['key'], []), case.selections.get(s['key'] + '_no', [])
+        if s['type'] == 'tristate':
+            parts = (['有：' + '、'.join(yes)] if yes else []) + (['無：' + '、'.join(no)] if no else [])
+            return '｜'.join(parts)
+        return '、'.join(yes)
+
+    def move(self, step):
+        complaints = self.controller.case.complaints
+        position = complaints.index(self.current)
+        self.index += step
+        if self.index < 0 and position > 0:
+            self.current = complaints[position - 1]
+            self.index = len(cm.sections(self.current)) - 1
+        elif self.index >= len(cm.sections(self.current)) and position < len(complaints) - 1:
+            self.current, self.index = complaints[position + 1], 0
+        self.index = max(0, min(self.index, len(cm.sections(self.current)) - 1))
+
+    def rebuild(self):
+        self.clear_items()
+        self.sync()
+        if self.current is None:
+            return
+        case = self.controller.case
+        complaints = case.complaints
+        secs = cm.sections(self.current)
+        self.index = min(self.index, len(secs) - 1)
+        if len(complaints) > 1:
+            menu = discord.ui.Select(placeholder='切換主訴', options=[
+                discord.SelectOption(label=cm.COMPLAINTS[k]['label'], value=k, default=k == self.current,
+                                     description=f'已填 {case.answered(k)} 項') for k in complaints])
+            async def switch(interaction, menu=menu):
+                self.current, self.index = menu.values[0], 0
+                await self.show(interaction)
+            menu.callback = switch
+            self.add_item(menu)
+        pages = discord.ui.Select(placeholder='選擇區段', options=[
+            discord.SelectOption(label=f'{i + 1}. {s["title"]}'[:100], value=str(i), default=i == self.index,
+                                 description=(self.answers(s) or '未填')[:100]) for i, s in enumerate(secs)])
+        async def page(interaction):
+            self.index = int(pages.values[0])
+            await self.show(interaction)
+        pages.callback = page
+        self.add_item(pages)
+        s = secs[self.index]
+        for option in s['options']:
+            if s['type'] == 'tristate':
+                state = case.tristate(s['key'], option)
+                style = {'有': discord.ButtonStyle.success, '無': discord.ButtonStyle.danger}.get(state, discord.ButtonStyle.secondary)
+                label = f'{state}｜{option}'
+            else:
+                on = option in case.selections.get(s['key'], [])
+                style = discord.ButtonStyle.success if on else discord.ButtonStyle.secondary
+                label = ('✓ ' if on else '') + option
+            button = discord.ui.Button(label=label[:80], style=style)
+            async def press(interaction, option=option, s=s):
+                try:
+                    if s['type'] == 'tristate':
+                        case.cycle_tristate(s['key'], option)
+                    else:
+                        case.toggle_option(s['key'], option)
+                except ValueError as exc:
+                    await interaction.response.send_message(str(exc), ephemeral=True)
+                    return
+                await self.show(interaction)
+                await self.controller.after_case_change(interaction)
+            button.callback = press
+            self.add_item(button)
+        position = complaints.index(self.current)
+        first, last = position == 0 and self.index == 0, position == len(complaints) - 1 and self.index == len(secs) - 1
+        for label, step, disabled in (('◀ 上一段', -1, first), ('下一段 ▶', 1, last)):
+            nav = discord.ui.Button(label=label, style=discord.ButtonStyle.primary, disabled=disabled)
+            async def go(interaction, step=step):
+                self.move(step)
+                await self.show(interaction)
+            nav.callback = go
+            self.add_item(nav)
+        notes = discord.ui.Button(label='補充說明…', style=discord.ButtonStyle.primary)
+        async def open_notes(interaction):
+            await interaction.response.send_modal(ComplaintNotesModal(self))
+        notes.callback = open_notes
+        self.add_item(notes)
+
+    def heading(self):
+        self.sync()
+        if self.current is None:
+            return h('【Present illness】請先在上方「主訴」選擇（可複選）；選好後這裡會出現問題。')
+        case, m = self.controller.case, cm.COMPLAINTS[self.current]
+        secs, s = cm.sections(self.current), self.section()
+        complaints = case.complaints
+        where = f'主訴 {complaints.index(self.current) + 1}/{len(complaints)}・' if len(complaints) > 1 else ''
+        lines = [f"【Present illness｜{m['label']}】{where}第 {self.index + 1}/{len(secs)} 段",
+                 f"**{s['title']}**　" + ('點選切換 未知 → 有 → 無 → 未知（其他／不確定只有 未知 ↔ 有）'
+                                         if s['type'] == 'tristate' else '可複選，再點取消；未選＝未知'),
+                 '目前：' + (self.answers(s) or '未填（未知）')]
+        notes = [f'{label}：{case.values[k]}' for k, label in cm.notes_fields(self.current) if case.values.get(k)]
+        lines += notes[:3]
+        lines.append('⚠ 危險徵象（草稿）：' + '、'.join(m['red_flags']))
+        if self.current in cm.UNCOVERED_TESTS:
+            lines.append('未設欄位：' + '、'.join(cm.UNCOVERED_TESTS[self.current]) + '（結果寫在「影像與其他檢查」）')
+        if self.current in cm.ELSEWHERE_TESTS:
+            lines.append('其他區記錄：' + '；'.join(cm.ELSEWHERE_TESTS[self.current]))
+        return h('\n'.join(lines))[:1900]
+
+    async def show(self, interaction):
+        self.rebuild()
+        await interaction.response.edit_message(content=self.heading(), view=self)
+
+    async def redraw(self):
+        self.rebuild()
+        if self.message:
+            await self.message.edit(content=self.heading(), view=self)
+
+def lab_heading(case):
+    lines = ['【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。']
+    suggested = [g for g in LAB_ORDER if any(g in cm.COMPLAINTS[k]['suggested_labs'] for k in case.complaints)]
+    if suggested:
+        lines.append('依主訴常用（草稿，依個案選擇）：' + '、'.join(GROUPS[g][0] for g in suggested))
+    return h('\n'.join(lines))
+
+async def send_overview(channel, owner, complaints=None):
+    """complaints=None 沿用腹痛預設（腹痛總覽測試）；[] 為「新病人」從選主訴開始。"""
+    controller, panels = make_overview(owner, complaints)
+    controller.on_complaints_change = []
     controller.overview_message = await channel.send(case_overview(controller.case))
     basics = BasicsPanel(controller)
     basics.message = await channel.send(basics.heading(), view=basics)
     controller.after_measure_save = basics.refresh_message
-    async def notes(title, fields):
-        await channel.send(h('【' + title + '】空白為未知，可輸入明確陰性。'), view=NotesPanel(controller, title, fields))
+    async def notes(title, fields, hint='空白為未知，可輸入明確陰性。'):
+        await channel.send(h('【' + title + '】' + hint), view=NotesPanel(controller, title, fields))
+    picker = ComplaintPicker(controller)
+    picker.message = await channel.send(picker.heading(), view=picker)
+    present = ComplaintPanel(controller)
+    present.message = await channel.send(present.heading(), view=present)
+    async def refresh_basics():
+        if basics.message:
+            await basics.message.edit(content=basics.heading(), view=basics)
+    controller.on_complaints_change += [present.redraw, refresh_basics]
     for panel in panels:
-        if panel.key == 'location':
-            await notes('Present illness 補充', [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('other', '其他補充及明確陰性')])
-        elif panel.key == 'history':
-            await notes('其他疾病／癌症細節', [('disease_history', '清單外的疾病及其治療')])
-            default_none = DefaultNonePanel(controller)
-            await channel.send(default_none.heading(), view=default_none)
-        elif panel.key == 'exam':
-            social = SocialPanel(controller)
-            await channel.send(social.heading(), view=social)
-            await notes('其他個人病史補充', [('personal_history', '其他個人病史及生活習慣')])
-            tocc = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
-            await channel.send(tocc.heading(), view=tocc)
-            await channel.send(h('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。'), view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
-            await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)
-    await channel.send(h('【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。'), view=LabPanel(controller))
+    await notes('其他疾病／癌症細節', [('disease_history', '清單外的疾病及其治療')])
+    default_none = DefaultNonePanel(controller)
+    await channel.send(default_none.heading(), view=default_none)
+    social = SocialPanel(controller)
+    await channel.send(social.heading(), view=social)
+    await notes('其他個人病史補充', [('personal_history', '其他個人病史及生活習慣')])
+    tocc = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
+    await channel.send(tocc.heading(), view=tocc)
+    await channel.send(h('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。'), view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
+    await notes('理學檢查補充', [('exam_notes', '理學檢查發現')], '各主訴的理學檢查在 Present illness；這裡補充其他發現。')
+    lab_message = await channel.send(lab_heading(controller.case), view=LabPanel(controller))
+    async def refresh_labs():
+        if lab_message:
+            await lab_message.edit(content=lab_heading(controller.case))
+    controller.on_complaints_change.append(refresh_labs)
     await channel.send(h('【快篩】點選切換 未驗 → 陽性 → 陰性。'), view=RapidTestPanel(controller))
     culture = CulturePanel(controller)
     await channel.send(culture.heading(), view=culture)
-    await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
+    await notes('影像與其他檢查', [('imaging', '影像、心電圖等：種類、時間及結果')], '空白為未知；心電圖等本工具未設欄位的檢查也寫在這裡。')
     await channel.send(h('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。'), view=controller)

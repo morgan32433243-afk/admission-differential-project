@@ -7,13 +7,16 @@ import discord
 
 logger = logging.getLogger(__name__)
 
+# 「新病人」：從選主訴開始（不預選腹痛）。
+NEW_PATIENT = ('新病人', '新病人測試')
+
 def dispatch(event, gateway, **_):
     source = event.source
     if getattr(getattr(source, 'platform', None), 'value', '') != 'discord':
         return None
     text = (getattr(event, 'text', '') or '').strip()
     text = text.removeprefix('#').strip()
-    if text not in ('腹痛測試', '腹痛總覽測試', '腹痛測試總覽'):
+    if text not in ('腹痛測試', '腹痛總覽測試', '腹痛測試總覽') + NEW_PATIENT:
         return None
     if not gateway._is_user_authorized(source):
         return None
@@ -39,16 +42,19 @@ def dispatch(event, gateway, **_):
             parent = channel if chat_id == allow_channel else client.get_channel(int(allow_channel))
             try:
                 target = await parent.create_thread(
-                    name='腹痛評估（虛構案例）' + datetime.now().strftime(' %m-%d %H:%M:%S'),
+                    name=('新病人評估（虛構案例）' if text in NEW_PATIENT else '腹痛評估（虛構案例）') + datetime.now().strftime(' %m-%d %H:%M:%S'),
                     type=discord.ChannelType.public_thread,
                     auto_archive_duration=1440,
-                    reason='獨立腹痛問診測試',
+                    reason='獨立問診測試（虛構案例）',
                 )
             except (discord.HTTPException, discord.Forbidden, AttributeError):
                 logger.exception('Could not create admission assessment thread')
-                await channel.send('無法建立腹痛評估討論串，請確認機器人的建立討論串權限後重試。')
+                await channel.send('無法建立評估討論串，請確認機器人的建立討論串權限後重試。')
                 return
-        if text in ('腹痛總覽測試', '腹痛測試總覽'):
+        if text in NEW_PATIENT:
+            from overview_prototype import send_overview
+            await send_overview(target, int(owner), complaints=[])
+        elif text in ('腹痛總覽測試', '腹痛測試總覽'):
             from overview_prototype import send_overview
             await send_overview(target, int(owner))
         else:
