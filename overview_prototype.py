@@ -24,7 +24,7 @@ class BasicsPanel(discord.ui.View):
         self.controller = controller
         self.message = None
         select = discord.ui.Select(placeholder='選擇性別（病史記錄）', options=[
-            discord.SelectOption(label=value, value=value) for value in ('未知', '男性', '女性', '其他')
+            discord.SelectOption(label=value, value=value) for value in ('男性', '女性')
         ], row=0)
         async def choose_sex(interaction):
             self.controller.case.set_sex(select.values[0])
@@ -43,9 +43,9 @@ class BasicsPanel(discord.ui.View):
         case = self.controller.case
         def show(key):
             record = case.measurements.get(key)
-            return f"{record['value']:g} {record['unit']}（{record['time']}）" if record else '未填'
+            return f"{record['value']:g} {record['unit']}" if record else '未填'
         return ('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
-                f"性別：{case.demographics.get('sex', '未知')}｜年齡：{show('age')}\n"
+                f"性別：{case.demographics.get('sex', '未選')}｜年齡：{show('age')}\n"
                 '選擇性別或輸入年齡；空白為未知。')
 
     async def refresh_message(self, interaction):

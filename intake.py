@@ -136,7 +136,7 @@ class Intake:
         return f'{SOCIAL[key][0]}: {text}'
 
     def set_sex(self, value):
-        if value not in ('未知', '男性', '女性', '其他'):
+        if value not in ('男性', '女性'):
             raise ValueError('無效選項')
         self.demographics['sex'] = value
 
@@ -156,7 +156,7 @@ class Intake:
             selected = set(self.selected_diseases())
             self.treatments = {d: t for d, t in self.treatments.items() if d in selected}
 
-    def set_measurements(self, values, when):
+    def set_measurements(self, values):
         if not set(values).issubset(MEASURES):
             raise ValueError('無效數值欄位')
         clean = {}
@@ -171,7 +171,7 @@ class Intake:
                 raise ValueError(f'{MEASURES[key][0]} 請輸入數字') from None
             if not math.isfinite(n) or n < 0:
                 raise ValueError(f'{MEASURES[key][0]} 請輸入非負有限數字')
-            clean[key] = {'value':n, 'unit':MEASURES[key][1], 'time':when.strip() or '未提供'}
+            clean[key] = {'value':n, 'unit':MEASURES[key][1]}
         self.measurements.update(clean)
 
     def set_values(self, values):
@@ -190,12 +190,12 @@ class Intake:
 
     def summary(self):
         lines = ["【基本資料與主訴】", "主訴：腹痛（虛構案例）",
-                 "性別（病史記錄）：" + self.demographics.get('sex', '未知')]
+                 "性別（病史記錄）：" + self.demographics.get('sex', '未選')]
         def measure(keys):
             for key in keys:
                 record = self.measurements.get(key)
                 if record:
-                    lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}（時間：{record['time']}）")
+                    lines.append(f"- {MEASURES[key][0]}：{record['value']:g} {record['unit']}")
         def value(key, label):
             lines.append(f"{label}：{self.values.get(key) or '未知／未提供'}")
         def section(key):

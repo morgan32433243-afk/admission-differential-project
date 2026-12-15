@@ -105,22 +105,10 @@ class MeasureModal(discord.ui.Modal):
                 default=str(existing[key]['value']) if existing.get(key) else None)
             self.inputs[key] = item
             self.add_item(item)
-        times = {existing[k]['time'] for k in self.keys if existing.get(k)}
-        self.when = None
-        if not group.startswith('blood'):
-            self.when = discord.ui.TextInput(label='採檢／測量時間（同頁共用）', required=False, max_length=80,
-                default=next(iter(times)) if len(times) == 1 and '未提供' not in times else None)
-            self.add_item(self.when)
 
     async def on_submit(self, interaction):
         try:
-            previous = {k: self.parent_view.case.measurements.get(k) for k in self.inputs}
-            self.parent_view.case.set_measurements({k:str(v) for k,v in self.inputs.items()}, str(self.when) if self.when else '')
-            if self.when is None:
-                for key, old in previous.items():
-                    current = self.parent_view.case.measurements.get(key)
-                    if old and current and old['value'] == current['value']:
-                        current['time'] = old['time']
+            self.parent_view.case.set_measurements({k:str(v) for k,v in self.inputs.items()})
             await interaction.response.defer()
             if self.after_save:
                 await self.after_save(interaction)

@@ -11,6 +11,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 - 補充治療（方案 B，使用者確認治療清單草稿）：`TREATMENTS` 每病常見治療；`TreatmentPanel` 下拉列出已勾選疾病 → ephemeral 按鈕複選＋「自填…」（分期、年份放自填）。按鈕用縮寫，轉英文診斷時再展開全寫（尚未實作）。取消勾選疾病會一併刪除其治療。
 - 手術／用藥／過敏：`DEFAULT_NONE` 預設「無」，點選輸入內容改為有；相關病史勾「有｜腹部手術」時手術史顯示有。
 - 個人病史：Alcohol／Betel nut／Cigarette／Substance use 四個下拉，預設 denied（使用者要求，無「未詢問」選項）；quit 需填年數 → `quit for N years`。
+- 性別只剩男性／女性（未選時摘要顯示「未選」）；所有數值表單移除「採檢／測量時間」欄位，數值不再記錄時間（使用者要求）。
 - 26 項本機測試通過。開始問診共發 27 則訊息。
 
 2026-12-09 交班：使用者要求依報 case 順序顯示，現有總覽與完整摘要已依基本資料／主訴、present illness、疾病史、個人病史、TOCC、理學檢查及生命徵象、抽血、影像排列，並增加相應自由輸入。表單成功儲存不再發提示，抽血表單不再要求時間；修改過的抽血數值時間為未提供。入口接受有無 #。Clinical gateway 20:43 已重啟並連線，18 項本機測試通過；最後兩項調整尚待 Discord／iPhone 實測。不要重啟進行中的問診，記憶體資料會消失。舊自由聊天流程 Codex 登入過期、Gemini fallback 回 404，與問診入口分開處理。僅使用虛構案例。

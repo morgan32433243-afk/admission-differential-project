@@ -39,12 +39,13 @@ class IntakeTest(unittest.TestCase):
 
     def test_measurement_units_time_and_atomic_rejection(self):
         case = Intake()
-        case.set_measurements({'bun':'25', 'creatinine':'1.2'}, '14:00')
-        self.assertIn('BUN：25 mg/dL（時間：14:00）', case.summary())
+        case.set_measurements({'bun':'25', 'creatinine':'1.2'})
+        self.assertIn('BUN：25 mg/dL\n', case.summary())
+        self.assertNotIn('時間：', case.summary())
         with self.assertRaises(ValueError):
-            case.set_measurements({'bun':'30', 'creatinine':'nan'}, '15:00')
+            case.set_measurements({'bun':'30', 'creatinine':'nan'})
         self.assertEqual(case.measurements['bun']['value'], 25)
-        case.set_measurements({'bun':''}, '')
+        case.set_measurements({'bun':''})
         self.assertNotIn('BUN：', case.summary())
 
     def test_pmh_clickable_and_surgery_meds_allergy_default_none(self):
