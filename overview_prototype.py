@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TREATMENTS
+from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TREATMENTS, PMH_KEYS
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -68,7 +68,10 @@ class OptionButton(discord.ui.Button):
         key, option = self.panel.key, self.option
         selected = self.panel.controller.case.selections
         if option in selected.get(key, []):
-            self.label = '有｜' + option if key in TRISTATE else '✓ ' + option
+            if key in PMH_KEYS:
+                self.label = ('✓ ' + self.panel.controller.case.disease_with_treatment(option))[:80]
+            else:
+                self.label = '有｜' + option if key in TRISTATE else '✓ ' + option
             self.style = discord.ButtonStyle.success
         elif key in TRISTATE and option in selected.get(key + '_no', []):
             self.label = '無｜' + option
@@ -80,6 +83,15 @@ class OptionButton(discord.ui.Button):
     async def callback(self, interaction):
         case, key, option = self.panel.controller.case, self.panel.key, self.option
         yes = list(case.selections.get(key, []))
+        if key in PMH_KEYS:
+            # 點病名＝勾選並直接跳出治療按鈕；已勾選再點＝修改治療（移除在治療按鈕內）。
+            if option not in yes:
+                case.set_selection(key, yes + [option])
+            view = TreatmentChoiceView(self.panel.controller, option, self.panel)
+            await interaction.response.send_message(view.heading(), view=view, ephemeral=True)
+            await self.panel.redraw()
+            await self.panel.controller.after_case_change(interaction)
+            return
         if key in TRISTATE:
             no = list(case.selections.get(key + '_no', []))
             if option in yes:
@@ -120,9 +132,15 @@ class Panel(discord.ui.View):
             return False
         return True
 
+    async def redraw(self):
+        for button in self.children:
+            button.refresh()
+        if getattr(self, 'message', None):
+            await self.message.edit(view=self)
+
     def heading(self):
-        if self.key.startswith('pmh_'):
-            return f'【{self.title}】點選＝有，再點取消；治療請到下方「補充治療」'
+        if self.key in PMH_KEYS:
+            return f'【{self.title}】點病名＝有，並跳出治療按鈕（可不選）；再點可修改治療或移除'
         if self.key in TRISTATE:
             return f'【{self.title}】點選切換：未知 → 有 → 無 → 未知'
         return f'【{self.title}】點選選取或取消；未選為未知'
@@ -131,13 +149,10 @@ def make_overview(owner):
     controller = IntakeView(owner)
     controller.overview_message = None
     controller.overview_lock = asyncio.Lock()
-    controller.treatment_panel = None
     async def refresh_overview(interaction):
         if controller.overview_message:
             async with controller.overview_lock:
                 await controller.overview_message.edit(content=case_overview(controller.case))
-        if controller.treatment_panel:
-            await controller.treatment_panel.refresh_message()
     controller.after_case_change = refresh_overview
     # Keep the existing laboratory, summary, model and calculator controls.
     for item in list(controller.children):
@@ -269,13 +284,13 @@ class TreatmentDetailModal(discord.ui.Modal):
             return
         view.refresh()
         await interaction.response.edit_message(content=view.heading(), view=view)
-        await view.controller.after_case_change(interaction)
+        await view.after_change(interaction)
 
 class TreatmentChoiceView(discord.ui.View):
     """只有建立者看得到的單一疾病治療按鈕（可複選）＋自填。"""
-    def __init__(self, controller, disease):
+    def __init__(self, controller, disease, panel=None):
         super().__init__(timeout=900)
-        self.controller, self.disease = controller, disease
+        self.controller, self.disease, self.panel = controller, disease, panel
         self.interaction_check = _owner_only(self)
         self.option_buttons = []
         for option in TREATMENTS[disease]:
@@ -292,7 +307,7 @@ class TreatmentChoiceView(discord.ui.View):
                     return
                 self.refresh()
                 await interaction.response.edit_message(content=self.heading(), view=self)
-                await self.controller.after_case_change(interaction)
+                await self.after_change(interaction)
             button.callback = toggle
             button.option = option
             self.option_buttons.append(button)
@@ -302,7 +317,22 @@ class TreatmentChoiceView(discord.ui.View):
             await interaction.response.send_modal(TreatmentDetailModal(self))
         custom.callback = open_custom
         self.add_item(custom)
+        if panel is not None:
+            remove = discord.ui.Button(label='移除此疾病', style=discord.ButtonStyle.danger)
+            async def remove_disease(interaction):
+                case = self.controller.case
+                case.set_selection(self.panel.key, [d for d in case.selections.get(self.panel.key, []) if d != self.disease])
+                await interaction.response.edit_message(content=f'已移除「{self.disease}」及其治療。', view=None)
+                self.stop()
+                await self.after_change(interaction)
+            remove.callback = remove_disease
+            self.add_item(remove)
         self.refresh()
+
+    async def after_change(self, interaction):
+        if self.panel is not None:
+            await self.panel.redraw()
+        await self.controller.after_case_change(interaction)
 
     def refresh(self):
         chosen = self.controller.case.treatments.get(self.disease, {}).get('options', [])
@@ -314,51 +344,6 @@ class TreatmentChoiceView(discord.ui.View):
     def heading(self):
         text = self.controller.case.treatment_text(self.disease) or '未填'
         return f'【{self.disease}｜治療】可複選，再點取消；分期、年份請用「自填…」。\n目前：{text}'
-
-class TreatmentPanel(discord.ui.View):
-    """列出已勾選的慢性病／癌症；選一項後跳出只有自己看得到的治療按鈕。"""
-    def __init__(self, controller):
-        super().__init__(timeout=1800)
-        self.controller = controller
-        self.message = None
-        self.interaction_check = _owner_only(self)
-        self.rebuild()
-
-    def rebuild(self):
-        self.clear_items()
-        diseases = self.controller.case.selected_diseases()[:25]
-        if diseases:
-            menu = discord.ui.Select(placeholder='選擇疾病補充治療', options=[
-                discord.SelectOption(label=d, value=d, description=(self.controller.case.treatment_text(d) or '未填治療')[:100])
-                for d in diseases])
-            async def chosen(interaction, menu=menu):
-                view = TreatmentChoiceView(self.controller, menu.values[0])
-                await interaction.response.send_message(view.heading(), view=view, ephemeral=True)
-            menu.callback = chosen
-        else:
-            menu = discord.ui.Select(placeholder='請先在上方勾選慢性病或癌症', disabled=True,
-                                     options=[discord.SelectOption(label='尚未勾選疾病', value='none')])
-        self.add_item(menu)
-
-    def heading(self):
-        case = self.controller.case
-        lines = ['【補充治療】選擇已勾選的疾病，點選常見治療或自填；不填也可以。']
-        lines += [f'- {case.disease_with_treatment(d)}' for d in case.selected_diseases() if case.treatment_text(d)]
-        return '\n'.join(lines)
-
-    def signature(self):
-        case = self.controller.case
-        return tuple((d, case.treatment_text(d)) for d in case.selected_diseases())
-
-    async def refresh_message(self):
-        # 只有疾病或治療有變才重畫，避免每次點選都多打一次 Discord API。
-        sig = self.signature()
-        if sig == getattr(self, '_last_sig', None):
-            return
-        self._last_sig = sig
-        self.rebuild()
-        if self.message:
-            await self.message.edit(content=self.heading(), view=self)
 
 class SocialModal(discord.ui.Modal):
     def __init__(self, panel, key, choice, prompt, required):
@@ -446,10 +431,6 @@ async def send_overview(channel, owner):
         if panel.key == 'location':
             await notes('Present illness 補充', [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('other', '其他補充及明確陰性')])
         elif panel.key == 'history':
-            treatment = TreatmentPanel(controller)
-            treatment.message = await channel.send(treatment.heading(), view=treatment)
-            treatment._last_sig = treatment.signature()
-            controller.treatment_panel = treatment
             await notes('其他疾病／癌症細節', [('disease_history', '清單外的疾病及其治療')])
             default_none = DefaultNonePanel(controller)
             await channel.send(default_none.heading(), view=default_none)
@@ -460,7 +441,7 @@ async def send_overview(channel, owner):
             await notes('TOCC', [('tocc', '旅遊、職業、接觸與群聚')])
             await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
-        await channel.send(panel.heading(), view=panel)
+        panel.message = await channel.send(panel.heading(), view=panel)
     await channel.send('【抽血與其他檢驗】請選擇檢驗組別。', view=MeasurePanel(controller, [('blood1', '血球與 BUN'), ('blood2', '腎功能與電解質'), ('blood3', '肝膽檢驗'), ('blood4', '其他檢驗')]))
     await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
     await channel.send('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。', view=controller)

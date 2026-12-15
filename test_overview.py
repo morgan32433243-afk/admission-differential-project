@@ -90,6 +90,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         opened = []
         class Response:
             async def send_modal(self, modal): opened.append(modal)
+            async def send_message(self, *args, **kwargs): pass
             async def edit_message(self, **kwargs): pass
         interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
         await panel.buttons['allergy'].callback(interaction)
@@ -100,7 +101,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         await panel.buttons['allergy'].callback(interaction)
         self.assertEqual(panel.buttons['allergy'].label, '無｜過敏')
         self.assertIn('過敏：無', controller.case.summary())
-        # 疾病按鈕為單純點選（非三態）
+        # 疾病按鈕：點選＝有（非三態），並跳出治療按鈕
         chronic = next(p for p in panels if p.key == 'pmh_chronic')
         await next(b for b in chronic.children if b.option == '糖尿病').callback(interaction)
         self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
@@ -136,53 +137,47 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
-    async def test_treatment_panel_flow(self):
-        from overview_prototype import TreatmentPanel, TreatmentChoiceView, TreatmentDetailModal
+    async def test_disease_click_opens_treatment_buttons(self):
+        from overview_prototype import TreatmentChoiceView, TreatmentDetailModal
         controller, panels = make_overview(12)
-        panel = TreatmentPanel(controller)
-        self.assertTrue(panel.children[0].disabled)
-        sent, opened = [], []
+        panel = next(p for p in panels if p.key == 'pmh_chronic')
+        edits, sent, opened, removed = [], [], [], []
+        class Msg:
+            async def edit(self, **kw): edits.append(kw)
+        panel.message = Msg()
         class Response:
             async def send_message(self, content=None, view=None, ephemeral=False, **kw): sent.append((content, view, ephemeral))
             async def send_modal(self, modal): opened.append(modal)
-            async def edit_message(self, **kwargs): pass
+            async def edit_message(self, **kw): removed.append(kw)
         interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
-        controller.case.set_selection('pmh_chronic', ['糖尿病'])
-        panel.rebuild()
-        menu = panel.children[0]
-        self.assertFalse(menu.disabled)
-        menu._values = ['糖尿病']
-        await menu.callback(interaction)
-        content, view, ephemeral = sent[0]
+        dm = next(b for b in panel.children if b.option == '糖尿病')
+        await dm.callback(interaction)
+        self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
+        content, view, ephemeral = sent[-1]
         self.assertTrue(ephemeral)
         self.assertIsInstance(view, TreatmentChoiceView)
+        self.assertEqual(dm.label, '✓ 糖尿病')
         insulin = next(b for b in view.option_buttons if b.option == 'Insulin')
         await insulin.callback(interaction)
         self.assertEqual(insulin.label, '✓ Insulin')
+        self.assertEqual(dm.label, '✓ 糖尿病（Insulin）')
         self.assertIn('糖尿病（Insulin）', case_overview(controller.case))
-        self.assertIn('糖尿病（Insulin）', panel.heading())
-        await insulin.callback(interaction)
-        self.assertNotIn('糖尿病', controller.case.treatments)
-        await view.children[-1].callback(interaction)
+        self.assertTrue(edits)
+        # 再點已勾選的病名：不取消，而是再次跳出治療按鈕
+        await dm.callback(interaction)
+        self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
+        view2 = sent[-1][1]
+        self.assertEqual(next(b for b in view2.option_buttons if b.option == 'Insulin').label, '✓ Insulin')
+        await next(b for b in view2.children if b.label == '自填…').callback(interaction)
         self.assertIsInstance(opened[0], TreatmentDetailModal)
+        await next(b for b in view2.children if b.label == '移除此疾病').callback(interaction)
+        self.assertEqual(controller.case.selections['pmh_chronic'], [])
+        self.assertNotIn('糖尿病', controller.case.treatments)
+        self.assertEqual(dm.label, '糖尿病')
+        self.assertIsNone(removed[-1]['view'])
         self.assertFalse(await view.interaction_check(SimpleNamespace(user=SimpleNamespace(id=13), response=Response())))
-        view.stop(); panel.stop(); controller.stop()
-        for p in panels: p.stop()
-
-    async def test_treatment_panel_skips_redundant_edits(self):
-        from overview_prototype import TreatmentPanel
-        controller, panels = make_overview(12)
-        panel = TreatmentPanel(controller)
-        edits = []
-        class Msg:
-            async def edit(self, **kw): edits.append(kw)
-        panel.message = Msg(); panel._last_sig = panel.signature()
-        await panel.refresh_message()
-        self.assertEqual(edits, [])
-        controller.case.set_selection('pmh_cancer', ['肺癌'])
-        await panel.refresh_message()
-        self.assertEqual(len(edits), 1)
-        panel.stop(); controller.stop()
+        self.assertTrue(all(len(v.children) <= 25 for v in [TreatmentChoiceView(controller, d, panel) for d in ('肝癌',)] if controller.case.set_selection('pmh_cancer', ['肝癌']) is None))
+        view.stop(); controller.stop()
         for p in panels: p.stop()
 
 if __name__ == '__main__': unittest.main()
