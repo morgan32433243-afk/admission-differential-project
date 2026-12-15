@@ -6,7 +6,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
-2026-12-15 晚（Claude Code）：**主訴模組已接入 Discord 原型**（分支 `claude/complaint-integration`，合併入本機 `main`）；全部 pytest 54 項通過。**模組內容仍未經臨床驗證；尚未 Discord／iPhone 實測。**
+2026-12-15 晚（Claude Code）：**主訴模組已接入 Discord 原型**（分支 `claude/complaint-integration`，合併入本機 `main`）；全部 pytest 54 項通過；Clinical gateway 21:47 重啟、21:47:54 重新連線（20:06 開的問診記憶體已清除）。**模組內容仍未經臨床驗證；尚未 Discord／iPhone 實測。**
 - 入口：`#新病人`／`新病人測試` 從選主訴開始（不預選）；`#腹痛總覽測試` 維持預選腹痛；舊 `#腹痛測試` 分頁版未改。
 - 「主訴」訊息：先選分類（7 類）再多選主訴，可跨分類累加；「＋」按鈕＝`related_complaints` 一鍵加入。取消主訴**不刪答案**（標示「已取消但保留答案」，不列入摘要；勾回即恢復）。
 - 「Present illness」訊息：所選主訴的區段在同一則訊息原地分頁（切換主訴／選擇區段下拉＋上一段／下一段＋「補充說明…」表單），不另發訊息。三態：未知 → 有 → 無 → 未知；「其他／不確定」只有 未知 ↔ 有（`NOT_NEGATABLE`）。31 個模組每一區段均測過 Discord 25 元件／5 列／標籤 80 字上限。
