@@ -88,7 +88,8 @@ GROUPS = {
     # Discord 表單一次最多 5 格；超過拆成 ①②（使用者 2026-12-15 指定分組順序）
     'blood_cbc1':('血球 ①', ['wbc','rbc','hb','hct','platelets']),
     'blood_cbc2':('血球 ②', ['mcv','mch','mchc']),
-    'blood_cbc3':('血球 ③ 分類', ['neutrophil','lymphocyte','monocyte','eosinophil','basophil']),
+    'blood_cbc3':('血球 ③ 分類', ['neutrophil','band','lymphocyte']),
+    'blood_cbc4':('血球 ④ 分類', ['monocyte','eosinophil','basophil']),
     'blood_inflam':('發炎', ['crp','procalcitonin']),
     'blood_renal':('腎功能', ['bun','creatinine']),
     'blood_liver':('肝功能', ['ast','alt','albumin','glucose']),

@@ -166,10 +166,9 @@ class IntakeTest(unittest.TestCase):
 
     def test_cbc_items_in_user_order(self):
         from intake import MEASURES
-        cbc = ['WBC', 'RBC', 'Hb', 'Hct', 'MCV', 'MCH', 'MCHC', 'Platelet', 'Neutrophil', 'Lymphocyte', 'Monocyte', 'Eosinophil', 'Basophil']
+        cbc = ['WBC', 'RBC', 'Hb', 'Hct', 'MCV', 'MCH', 'MCHC', 'Platelet', 'Neutrophil', 'Band', 'Lymphocyte', 'Monocyte', 'Eosinophil', 'Basophil']
         labels = [MEASURES[k][0] for k in MEASURES]
-        self.assertEqual(labels[labels.index('WBC'):labels.index('WBC') + 13], cbc)
-        self.assertNotIn('band', MEASURES)
+        self.assertEqual(labels[labels.index('WBC'):labels.index('WBC') + 14], cbc)
         case = Intake()
         case.set_measurements({'platelets': '150', 'mcv': '88', 'wbc': '9'})
         text = case.summary()

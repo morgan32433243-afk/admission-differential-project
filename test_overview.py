@@ -210,7 +210,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller, panels = make_overview(12)
         panel = LabPanel(controller)
         labels = [c.label for c in panel.children]
-        self.assertEqual(labels[:14], ['血球 ①', '血球 ②', '血球 ③ 分類', '發炎', '腎功能', '肝功能', '電解質 ①', '電解質 ②',
+        self.assertEqual(labels[:15], ['血球 ①', '血球 ②', '血球 ③ 分類', '血球 ④ 分類', '發炎', '腎功能', '肝功能', '電解質 ①', '電解質 ②',
                                        '血液氣體', '膽道胰臟 ①', '膽道胰臟 ②', '心臟', '凝血', '尿液鏡檢'])
         self.assertEqual(labels[-1], '其他')
         self.assertLessEqual(len(panel.children), 25)

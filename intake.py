@@ -26,10 +26,10 @@ MEASURES = {
     'age':('年齡','歲'), 'sbp':('收縮壓','mmHg'), 'dbp':('舒張壓','mmHg'), 'hr':('心率','次/min'), 'rr':('呼吸頻率','次/min'),
     'temperature':('體溫','°C'), 'spo2':('SpO₂','%'),
     # 抽血：2026-12-15 使用者確認項目（刪除 CK-MB）及分組順序；順序即摘要順序。
-    # 血球：使用者 2026-12-15 指定項目與順序（Band 不在清單內，已移除）
+    # 血球：使用者 2026-12-15 指定項目與順序；Band 依使用者要求加回（接在 Neutrophil 後）
     'wbc':('WBC','×10³/µL'), 'rbc':('RBC','×10⁶/µL'), 'hb':('Hb','g/dL'), 'hct':('Hct','%'),
     'mcv':('MCV','fL'), 'mch':('MCH','pg'), 'mchc':('MCHC','g/dL'), 'platelets':('Platelet','×10³/µL'),
-    'neutrophil':('Neutrophil','%'), 'lymphocyte':('Lymphocyte','%'), 'monocyte':('Monocyte','%'),
+    'neutrophil':('Neutrophil','%'), 'band':('Band','%'), 'lymphocyte':('Lymphocyte','%'), 'monocyte':('Monocyte','%'),
     'eosinophil':('Eosinophil','%'), 'basophil':('Basophil','%'),
     'crp':('CRP','mg/dL'), 'procalcitonin':('Procalcitonin','ng/mL'),
     'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'),

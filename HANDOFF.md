@@ -15,7 +15,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 - TOCC：Travel／Contact／Cluster 下拉、Occupation 按鈕點開輸入職業（空白＝denied），四欄預設 denied（使用者要求），原 TOCC 自由輸入欄移除。
 - 抽血補齊（使用者確認項目、刪除 CK-MB）並依使用者指定順序分組：血球、發炎、腎功能（BUN/Cr）、肝功能（AST/ALT）、電解質、血液氣體、膽道胰臟、心臟、凝血、尿液、其他、微生物培養；超過 5 項拆 ①②，Glucose／Albumin 放肝功能（使用者指定）。抽血＋尿液同一則訊息（`LabPanel`），快篩一則（`RapidTestPanel`：Flu A/B、COVID-19、RSV、Dengue NS1、尿液肺炎鏈球菌／退伍軍人菌抗原；項目為 Claude 預設待確認），培養另一則（`CulturePanel`：未送／已送待報告／陰性／陽性需菌種）。目前全部顯示；依主訴分層待主訴模組。
 - 年齡改兩層下拉（區間 0–9…90–99、100 歲以上 → 歲數），保留「手動輸入年齡」按鈕（使用者要求；Discord 無滾筒元件）。
-- 血球改為使用者指定 13 項（WBC、RBC、Hb、Hct、MCV、MCH、MCHC、Platelet、Neutrophil、Lymphocyte、Monocyte、Eosinophil、Basophil），Band 移除、Segment 改 Neutrophil；按鈕 ①WBC/RBC/Hb/Hct/PLT ②MCV/MCH/MCHC ③分類。
+- 血球改為使用者指定 13 項（WBC、RBC、Hb、Hct、MCV、MCH、MCHC、Platelet、Neutrophil、Lymphocyte、Monocyte、Eosinophil、Basophil），Segment 改 Neutrophil；Band 之後依使用者要求加回（Neutrophil 後）；按鈕 ①WBC/RBC/Hb/Hct/PLT ②MCV/MCH/MCHC ③Neutrophil/Band/Lymphocyte ④Monocyte/Eosinophil/Basophil。
 - 疾病史治療改為**原地切換**（`PmhPanel`）：點病名後同一則訊息變成該病治療按鈕（複選、自填、移除此疾病、✓ 完成），不再另發 ephemeral（使用者反映跳到討論串底部很亂）。`TreatmentChoiceView` 已移除。
 - 34 項本機測試通過。
 
