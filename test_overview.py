@@ -180,4 +180,31 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         view.stop(); controller.stop()
         for p in panels: p.stop()
 
+    async def test_tocc_panel_occupation_button(self):
+        from overview_prototype import SocialPanel, SocialModal
+        from intake import TOCC
+        controller, panels = make_overview(12)
+        panel = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
+        self.assertEqual([type(c).__name__ for c in panel.children], ['Select', 'Button', 'Select', 'Select'])
+        self.assertIn('Occupation: denied', panel.heading())
+        opened = []
+        class Response:
+            async def send_modal(self, modal): opened.append(modal)
+            async def edit_message(self, **kw): pass
+            async def send_message(self, *a, **kw): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        await panel.children[1].callback(interaction)
+        modal = opened[0]
+        self.assertIsInstance(modal, SocialModal)
+        modal.detail._value = 'nurse'
+        await modal.on_submit(interaction)
+        self.assertIn('Occupation: nurse', controller.case.summary())
+        self.assertEqual(panel.children[1].label, 'Occupation: nurse')
+        modal = SocialModal(panel, 'occupation', 'other', 'x', False)
+        modal.detail._value = ''
+        await modal.on_submit(interaction)
+        self.assertIn('Occupation: denied', controller.case.summary())
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
 if __name__ == '__main__': unittest.main()

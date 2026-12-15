@@ -74,6 +74,17 @@ SOCIAL = {
                                     ('quit', '物質及戒幾年（例如 amphetamine, 3）', True)]),
 }
 SOCIAL_OTHER = ('other', '內容（必填）', True)
+# TOCC：同 ABC 預設 denied（使用者 2026-12-15）。Occupation 在介面上是按鈕，點開輸入職業（存成 other）。
+TOCC = {
+    'travel': ('Travel', [('denied', None, False), ('domestic travel', '地點、時間（選填）', False),
+                          ('overseas travel', '國家、時間（必填）', True)]),
+    'occupation': ('Occupation', [('denied', None, False)]),
+    'contact': ('Contact', [('denied', None, False), ('sick contact', '對象、症狀（選填）', False),
+                            ('animal contact', '動物種類（選填）', False), ('TB contact', None, False)]),
+    'cluster': ('Cluster', [('denied', None, False), ('family cluster', '症狀（選填）', False),
+                            ('workplace/school cluster', '症狀（選填）', False)]),
+}
+HISTORY_FIELDS = {**SOCIAL, **TOCC}
 
 def social_text(choice, detail):
     """quit + 數字 → quit for N years；其他補充放括號；other 直接用輸入內容。"""
@@ -118,22 +129,22 @@ class Intake:
         return f'{disease}（{text}）' if text else disease
 
     def set_social(self, key, choice, detail=''):
-        if key not in SOCIAL:
+        if key not in HISTORY_FIELDS:
             raise ValueError('無效欄位')
-        options = {o[0]: o for o in SOCIAL[key][1] + [SOCIAL_OTHER]}
+        options = {o[0]: o for o in HISTORY_FIELDS[key][1] + [SOCIAL_OTHER]}
         if choice not in options:
             raise ValueError('無效選項')
         if choice == 'denied':
             self.social.pop(key, None)
             return
         if options[choice][2] and not (detail or '').strip():
-            raise ValueError(f'{SOCIAL[key][0]}：{options[choice][1]}')
+            raise ValueError(f'{HISTORY_FIELDS[key][0]}：{options[choice][1]}')
         self.social[key] = {'choice': choice, 'detail': (detail or '').strip()}
 
     def social_line(self, key):
         record = self.social.get(key)
         text = social_text(record['choice'], record['detail']) if record else 'denied'
-        return f'{SOCIAL[key][0]}: {text}'
+        return f'{HISTORY_FIELDS[key][0]}: {text}'
 
     def set_sex(self, value):
         if value not in ('男性', '女性'):
@@ -175,7 +186,7 @@ class Intake:
         self.measurements.update(clean)
 
     def set_values(self, values):
-        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "surgery", "medication", "allergy", "personal_history", "tocc", "exam_notes", "imaging"}
+        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "surgery", "medication", "allergy", "personal_history", "exam_notes", "imaging"}
         if not set(values).issubset(allowed):
             raise ValueError("無效欄位")
         pain = values.get("pain", "").strip()
@@ -229,7 +240,7 @@ class Intake:
         lines.extend(self.social_line(key) for key in SOCIAL)
         value('personal_history', '其他個人病史及生活習慣')
         lines.append('【TOCC】')
-        value('tocc', '旅遊、職業、接觸、群聚')
+        lines.extend(self.social_line(key) for key in TOCC)
         lines.append('【理學檢查與生命徵象】')
         section('exam')
         value('exam_notes', '理學檢查補充')

@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TREATMENTS, PMH_KEYS
+from intake import MEASURES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -346,15 +346,19 @@ class TreatmentChoiceView(discord.ui.View):
         return f'【{self.disease}｜治療】可複選，再點取消；分期、年份請用「自填…」。\n目前：{text}'
 
 class SocialModal(discord.ui.Modal):
-    def __init__(self, panel, key, choice, prompt, required):
-        super().__init__(title=SOCIAL[key][0] + '｜虛構案例', timeout=600)
+    def __init__(self, panel, key, choice, prompt, required, default=None):
+        super().__init__(title=HISTORY_FIELDS[key][0] + '｜虛構案例', timeout=600)
         self.panel, self.key, self.choice = panel, key, choice
-        self.detail = discord.ui.TextInput(label=prompt[:45], required=required, max_length=200)
+        self.detail = discord.ui.TextInput(label=prompt[:45], required=required, max_length=200, default=default)
         self.add_item(self.detail)
 
     async def on_submit(self, interaction):
         try:
-            self.panel.controller.case.set_social(self.key, self.choice, str(self.detail))
+            text = str(self.detail).strip()
+            if not text and self.key in self.panel.button_keys:
+                self.panel.controller.case.set_social(self.key, 'denied')
+            else:
+                self.panel.controller.case.set_social(self.key, self.choice, text)
         except ValueError as exc:
             await interaction.response.send_message(str(exc) + '；未儲存。', ephemeral=True)
             return
@@ -363,16 +367,27 @@ class SocialModal(discord.ui.Modal):
         await self.panel.controller.after_case_change(interaction)
 
 class SocialPanel(discord.ui.View):
-    """Alcohol／Betel nut／Cigarette／Substance use 各一個下拉選單。"""
-    def __init__(self, controller):
+    """預設 denied 的下拉選單組：個人病史 ABC + Substance use，或 TOCC（Occupation 為點開輸入的按鈕）。"""
+    def __init__(self, controller, fields=SOCIAL, title='個人病史｜ABC + Substance use', button_keys=()):
         super().__init__(timeout=1800)
-        self.controller = controller
+        self.controller, self.fields, self.title, self.button_keys = controller, fields, title, set(button_keys)
         self.rebuild()
 
     def rebuild(self):
         self.clear_items()
         case = self.controller.case
-        for row, (key, (title, options)) in enumerate(SOCIAL.items()):
+        for row, (key, (title, options)) in enumerate(self.fields.items()):
+            if key in self.button_keys:
+                record = case.social.get(key)
+                button = discord.ui.Button(label=case.social_line(key)[:80], row=row,
+                                           style=discord.ButtonStyle.success if record else discord.ButtonStyle.secondary)
+                async def open_text(interaction, key=key, title=title):
+                    record = self.controller.case.social.get(key)
+                    await interaction.response.send_modal(SocialModal(
+                        self, key, 'other', f'{title}（空白＝denied）', False, default=record['detail'] if record else None))
+                button.callback = open_text
+                self.add_item(button)
+                continue
             current = case.social.get(key, {}).get('choice', 'denied')
             choices = options + [SOCIAL_OTHER]
             menu = discord.ui.Select(placeholder=title, row=row, options=[
@@ -393,8 +408,8 @@ class SocialPanel(discord.ui.View):
 
     def heading(self):
         case = self.controller.case
-        return '\n'.join(['【個人病史｜ABC + Substance use】預設 denied；有的話從下拉選單改選。']
-                         + [case.social_line(key) for key in SOCIAL])
+        hint = '預設 denied；有的話從下拉選單改選' + ('，Occupation 點按鈕輸入職業' if 'occupation' in self.button_keys else '') + '。'
+        return '\n'.join([f'【{self.title}】{hint}'] + [case.social_line(key) for key in self.fields])
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.controller.owner:
@@ -438,7 +453,8 @@ async def send_overview(channel, owner):
             social = SocialPanel(controller)
             await channel.send(social.heading(), view=social)
             await notes('其他個人病史補充', [('personal_history', '其他個人病史及生活習慣')])
-            await notes('TOCC', [('tocc', '旅遊、職業、接觸與群聚')])
+            tocc = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
+            await channel.send(tocc.heading(), view=tocc)
             await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)

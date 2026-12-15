@@ -113,5 +113,19 @@ class IntakeTest(unittest.TestCase):
         case.set_treatment('肝癌', [], '')
         self.assertIn('疾病史｜癌症：肝癌\n', case.summary())
 
+    def test_tocc_defaults_denied(self):
+        case = Intake()
+        for line in ('Travel: denied', 'Occupation: denied', 'Contact: denied', 'Cluster: denied'):
+            self.assertIn(line, case.summary())
+        case.set_social('travel', 'overseas travel', 'Vietnam, 2 weeks ago')
+        case.set_social('occupation', 'other', 'poultry farmer')
+        case.set_social('contact', 'TB contact')
+        text = case.summary()
+        for line in ('Travel: overseas travel (Vietnam, 2 weeks ago)', 'Occupation: poultry farmer', 'Contact: TB contact', 'Cluster: denied'):
+            self.assertIn(line, text)
+        self.assertLess(text.index('【TOCC】'), text.index('Travel:'))
+        with self.assertRaises(ValueError):
+            case.set_social('travel', 'overseas travel', '')
+
 if __name__ == "__main__":
     unittest.main()
