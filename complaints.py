@@ -179,8 +179,11 @@ def validate(complaints=None):
             if s['type'] not in ('multi','single','tristate'): err('invalid type')
             if len(s['title']) > 40 or len(s['options']) > 20 or any(len(x)>40 for x in s['options']): err('section limits')
             if len(set(s['options'])) != len(s['options']): err('duplicate options')
-            # 腹痛相容舊模板：各獨立問題中的「其他」原樣保留。
-            if key != 'abdominal_pain' and options_seen.intersection(s['options']): err('repeated option across sections')
+            # 舊腹痛模板的「其他」及「不確定」分別屬不同問題，原樣保留。
+            repeated = options_seen.intersection(s['options'])
+            if key == 'abdominal_pain':
+                repeated -= {'其他', '不確定'}
+            if repeated: err('repeated option across sections')
             options_seen.update(s['options'])
             if s['type'] == 'tristate' and any(x not in ('無','否認','其他') and re.search(r'^(無|否認|未|沒有|不曾|不會)', x) for x in s['options']): err('negative tristate option')
         if len(m['free_text']) > 5: err('too many free text fields')

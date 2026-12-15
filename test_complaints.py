@@ -59,3 +59,12 @@ def test_validation_detects_bad_data():
     assert any('negative tristate' in e for e in errors)
     assert any('unknown labs' in e for e in errors)
     assert any('invalid free text' in e for e in errors)
+
+
+def test_validation_enforces_section_limits_and_cross_section_duplicates():
+    m = deepcopy(c.COMPLAINTS['dyspnea'])
+    m['hpi'][0]['options'].extend(['選項' + str(i) for i in range(21)])
+    m['hpi'][1]['options'].append(m['hpi'][0]['options'][0])
+    errors = c.validate({'dyspnea': m})
+    assert any('section limits' in e for e in errors)
+    assert any('repeated option across sections' in e for e in errors)
