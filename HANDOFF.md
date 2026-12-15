@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-15 22:18（Codex）：使用者同意後重啟 Clinical gateway 載入一次性 Gmail 自動預覽；重啟前未見 `claude -p`／`codex exec`，最近記錄的問診互動為 22:06:53；22:18:29 Discord 已重新連線，未見重啟後 ERROR／Traceback。需重新執行虛構案例 `#新病人` 並產生鑑別才能觸發預覽；尚未確認 Mail.app 寄出或 Gmail 收到，醫院信箱寄送尚未啟用。
+
 2026-12-15（Codex）：依使用者明確要求準備首次真實寄信，先將本機設定切換為「僅寄一封至使用者指定 Gmail 的預覽」，主旨維持 `new pa`；資料以完成鑑別的虛構問診摘要為準。以持久化預覽名額避免多次寄送；提交結果不明時不自動重試。62 項 pytest 通過（5 項子測試），均為 dry-run 或模擬；尚未實際寄信。新程式尚未載入 gateway，重啟需再次取得使用者同意且會清除現有互動記憶體；因此目前案例需重新建立。預覽供使用者確認後，才處理寄到醫院信箱的設定。
 
 2026-12-15 22:05（Codex）：經使用者同意重啟 Clinical gateway，以載入 `codex/email-flow` 的 dry-run 寄信功能；重啟前程序檢查未見 `claude -p` 或 `codex exec`，最近記錄的 admission demo interaction 為 21:50。22:05:03 Discord 已重新連線，重啟後日誌未見新的 ERROR 或 Traceback。尚未 Discord／iPhone 實測，真實寄信仍被程式禁止，首次實際寄信須另經使用者明確同意。
