@@ -1,0 +1,50 @@
+from copy import deepcopy
+import complaints as c
+from intake import SECTIONS
+from discord_prototype import GROUPS
+
+
+def test_validate_and_groups():
+    assert c.validate() == []
+    assert all(set(m['suggested_labs']) <= set(GROUPS) for m in c.COMPLAINTS.values())
+    assert c.COMPLAINT_ORDER == list(c.COMPLAINTS)
+
+
+def test_unique_keys_and_legacy_exception():
+    seen = set()
+    for key, m in c.COMPLAINTS.items():
+        for s in sum((m[p] for p in ('hpi','associated','history','exam')), []):
+            assert key == 'abdominal_pain' or s['key'].startswith(key + '_')
+            assert s['key'] not in seen
+            seen.add(s['key'])
+        for field, _ in m['free_text']:
+            assert field.startswith(key + '_')
+            assert field not in seen
+            seen.add(field)
+
+
+def test_abdominal_legacy_content():
+    expected = [x for x in SECTIONS if x[0] not in ('pmh_chronic','pmh_cancer')]
+    abdomen = c.COMPLAINTS['abdominal_pain']
+    assert abdomen['legacy_sections'] == expected
+    for s in sum((abdomen[p] for p in ('hpi','associated','history','exam')), []):
+        original = next(x for x in expected if x[0] == s['key'])
+        assert (s['title'], s['options']) == (original[1], original[2])
+    assert [x[0] for x in expected[-3:]] == ['associated_no','history_no','exam_no']
+
+
+def test_all_modules_are_drafts():
+    for m in c.COMPLAINTS.values():
+        assert m['differentials']['main'] and m['differentials']['must_not_miss']
+        assert m['review_status'] == 'needs_human_review'
+
+
+def test_validation_detects_bad_data():
+    m = deepcopy(c.COMPLAINTS['dyspnea'])
+    m['associated'][0]['options'].append('沒有發燒')
+    m['suggested_labs'].append('invented_lab')
+    m['free_text'].append(('wrong', 'X' * 41))
+    errors = c.validate({'dyspnea': m})
+    assert any('negative tristate' in e for e in errors)
+    assert any('unknown labs' in e for e in errors)
+    assert any('invalid free text' in e for e in errors)
