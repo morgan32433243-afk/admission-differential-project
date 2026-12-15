@@ -8,6 +8,7 @@ from discord import app_commands
 from intake import Intake, SECTIONS, MEASURES
 from model_runner import generate
 from complaints import model_context
+from email_flow import draft_and_send, EmailError
 
 TOKEN = os.environ.get("ADMISSION_DISCORD_BOT_TOKEN")
 USER_ID = os.environ.get("ADMISSION_DISCORD_USER_ID")
@@ -25,6 +26,19 @@ class Client(discord.Client):
 
 client = Client()
 model_lock = asyncio.Lock()
+
+class EmailRetryView(discord.ui.View):
+    def __init__(self, controller, snapshot, sections, engine):
+        super().__init__(timeout=1800)
+        self.controller, self.snapshot, self.sections, self.engine = controller, snapshot, sections, engine
+
+    async def interaction_check(self, interaction):
+        return await self.controller.interaction_check(interaction)
+
+    @discord.ui.button(label='重試寄信', style=discord.ButtonStyle.secondary)
+    async def retry(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.controller.send_result_email(interaction, self.snapshot, self.sections, self.engine)
 
 class BisapModal(discord.ui.Modal, title="BISAP｜限虛構病例"):
     applicable = discord.ui.TextInput(label="已確診胰臟炎且資料於入院24小時內？填 yes", max_length=3)
@@ -136,6 +150,8 @@ class IntakeView(discord.ui.View):
         self.case = Intake()
         self.index = 0
         self.reviewed_summary = None
+        self.email_state = {}
+        self.email_lock = asyncio.Lock()
         self.score_text = None
         self.score_snapshot = None
         self.refresh_select()
@@ -226,8 +242,29 @@ class IntakeView(discord.ui.View):
             chunks = [text[i:i+1800] for i in range(0, len(text), 1800)]
             for index, chunk in enumerate(chunks):
                 await interaction.followup.send(f'（{index + 1}/{len(chunks)}）\n{chunk}', ephemeral=True)
+            await self.send_result_email(interaction, snapshot, sections, engine)
         except (RuntimeError, subprocess.TimeoutExpired):
             await interaction.followup.send('模型執行失敗或逾時，資料仍保留，可稍後重試。', ephemeral=True)
+
+    async def send_result_email(self, interaction, snapshot, sections, engine):
+        async with self.email_lock:
+            if snapshot != self.case.summary() or snapshot != self.reviewed_summary:
+                await interaction.followup.send('資料已變更；請重新確認摘要並產生鑑別，未寄送信件。', ephemeral=True)
+                return
+            try:
+                result = await asyncio.to_thread(draft_and_send, snapshot, sections, engine, self.email_state)
+            except EmailError as exc:
+                await interaction.followup.send(str(exc), ephemeral=True,
+                    view=EmailRetryView(self, snapshot, sections, engine))
+                return
+            except Exception:
+                await interaction.followup.send('寄信流程發生錯誤，問診資料仍保留；請檢查設定與 Mail.app。',
+                    ephemeral=True, view=EmailRetryView(self, snapshot, sections, engine))
+                return
+            if result == 'dry_run':
+                await interaction.followup.send('已完成寄信內容 dry-run；尚未寄出。', ephemeral=True)
+            else:
+                await interaction.followup.send('信件已提交 Mail.app，請確認寄送狀態。', ephemeral=True)
 
     @discord.ui.button(label="確認摘要並用 Claude", row=2)
     async def claude(self, interaction, button):
