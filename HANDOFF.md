@@ -6,6 +6,13 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-15（Claude Code）：依使用者要求改版疾病史與個人病史，**尚未重啟 gateway、尚未 Discord 實測**。
+- 疾病史：`pmh_chronic`（20 項常見老年慢性病）、`pmh_cancer`（10 項癌症）點選＝有，未勾選在摘要寫「未勾選」。
+- 補充治療（方案 B，使用者確認治療清單草稿）：`TREATMENTS` 每病常見治療；`TreatmentPanel` 下拉列出已勾選疾病 → ephemeral 按鈕複選＋「自填…」（分期、年份放自填）。按鈕用縮寫，轉英文診斷時再展開全寫（尚未實作）。取消勾選疾病會一併刪除其治療。
+- 手術／用藥／過敏：`DEFAULT_NONE` 預設「無」，點選輸入內容改為有；相關病史勾「有｜腹部手術」時手術史顯示有。
+- 個人病史：Alcohol／Betel nut／Cigarette／Substance use 四個下拉，預設 denied（使用者要求，無「未詢問」選項）；quit 需填年數 → `quit for N years`。
+- 26 項本機測試通過。開始問診共發 27 則訊息。
+
 2026-12-09 交班：使用者要求依報 case 順序顯示，現有總覽與完整摘要已依基本資料／主訴、present illness、疾病史、個人病史、TOCC、理學檢查及生命徵象、抽血、影像排列，並增加相應自由輸入。表單成功儲存不再發提示，抽血表單不再要求時間；修改過的抽血數值時間為未提供。入口接受有無 #。Clinical gateway 20:43 已重啟並連線，18 項本機測試通過；最後兩項調整尚待 Discord／iPhone 實測。不要重啟進行中的問診，記憶體資料會消失。舊自由聊天流程 Codex 登入過期、Gemini fallback 回 404，與問診入口分開處理。僅使用虛構案例。
 
 2026-12-09：依使用者要求，總覽與摘要改依報 case 次序排列，新增疾病史、個人病史、TOCC、理學檢查及影像自由輸入；尚未載入 gateway 或完成 Discord 實測。

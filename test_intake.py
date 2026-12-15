@@ -90,5 +90,27 @@ class IntakeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             case.set_social('alcohol', 'unknown')
 
+    def test_disease_treatments(self):
+        from intake import TREATMENTS
+        self.assertIn('s/p TACE', TREATMENTS['肝癌'])
+        self.assertNotIn('s/p TACE', TREATMENTS['肺癌'])
+        self.assertTrue(all(len(v) <= 24 for v in TREATMENTS.values()))
+        case = Intake()
+        with self.assertRaises(ValueError):
+            case.set_treatment('糖尿病', ['Insulin'])
+        case.set_selection('pmh_chronic', ['糖尿病', '冠心病'])
+        case.set_selection('pmh_cancer', ['肝癌'])
+        case.set_treatment('糖尿病', ['Insulin', 'OHA'])
+        case.set_treatment('肝癌', ['s/p TACE'], 'BCLC B, 2023')
+        with self.assertRaises(ValueError):
+            case.set_treatment('冠心病', ['HD'])
+        text = case.summary()
+        self.assertIn('疾病史｜慢性病：糖尿病（OHA、Insulin）、冠心病', text)
+        self.assertIn('疾病史｜癌症：肝癌（s/p TACE、BCLC B, 2023）', text)
+        case.set_selection('pmh_chronic', ['冠心病'])
+        self.assertNotIn('糖尿病', case.treatments)
+        case.set_treatment('肝癌', [], '')
+        self.assertIn('疾病史｜癌症：肝癌\n', case.summary())
+
 if __name__ == "__main__":
     unittest.main()

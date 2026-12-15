@@ -30,6 +30,36 @@ MEASURES = {
     'bilirubin':('總 bilirubin','mg/dL'), 'lipase':('Lipase','U/L'), 'crp':('CRP','mg/dL'),
 }
 
+# 慢性病／癌症治療快速選項（2026-12-15 使用者確認草稿）；每項另有「自填」。
+_CANCER_COMMON = ["s/p operation", "Under C/T", "s/p C/T", "R/T", "Target therapy", "Immunotherapy", "Hormone therapy",
+                  "Palliative care", "Hospice care", "Remission", "Recurrence", "Metastasis"]
+TREATMENTS = {
+    "高血壓": ["Under medication", "Lifestyle control", "Poor compliance"],
+    "糖尿病": ["Diet control", "OHA", "Insulin", "GLP-1 RA", "Poor control"],
+    "高血脂": ["Statin", "Non-statin therapy", "Diet control"],
+    "冠心病": ["Medical treatment", "s/p PCI", "s/p CABG", "On DAPT"],
+    "心衰竭": ["GDMT", "s/p ICD", "s/p CRT", "Diuretics"],
+    "心房顫動": ["Anticoagulant (DOAC)", "Anticoagulant (warfarin)", "Rate control", "Rhythm control", "s/p ablation", "No anticoagulation"],
+    "中風": ["Antiplatelet", "Anticoagulant", "s/p thrombolysis", "s/p thrombectomy", "With residual deficit"],
+    "慢性腎病": ["Conservative treatment", "Pre-dialysis care"],
+    "透析": ["HD", "PD", "Permcath", "AV fistula", "AV graft"],
+    "肝硬化": ["Diuretics", "s/p EVL", "Beta-blocker", "s/p TIPS", "Listed for transplant"],
+    "B型肝炎": ["Antiviral therapy", "No treatment (carrier)"],
+    "C型肝炎": ["s/p DAA (SVR)", "Under DAA", "No treatment"],
+    "COPD": ["Inhaler (LAMA/LABA)", "Inhaler + ICS", "Home oxygen", "Home NIV"],
+    "氣喘": ["Controller inhaler", "Reliever only", "Biologics"],
+    "失智": ["Under medication", "Bedridden", "Nursing home resident"],
+    "帕金森氏症": ["Under medication", "s/p DBS"],
+    "痛風": ["Urate-lowering therapy", "Colchicine prophylaxis", "No regular medication"],
+    "甲狀腺疾病": ["Levothyroxine", "Antithyroid drug", "s/p RAI", "s/p thyroidectomy"],
+    "攝護腺肥大": ["Alpha-blocker", "5-ARI", "s/p TURP", "Foley catheter"],
+    "骨質疏鬆": ["Bisphosphonate", "Denosumab", "Teriparatide", "Calcium + vitamin D"],
+}
+_CANCER_EXTRA = {"肝癌": ["s/p TACE", "s/p RFA"], "攝護腺癌": ["ADT"], "血液腫瘤": ["s/p HSCT"]}
+for _cancer in ["肝癌", "大腸直腸癌", "肺癌", "乳癌", "胃癌", "胰臟癌", "攝護腺癌", "頭頸癌", "血液腫瘤", "其他癌症"]:
+    TREATMENTS[_cancer] = _CANCER_COMMON + _CANCER_EXTRA.get(_cancer, [])
+PMH_KEYS = ('pmh_chronic', 'pmh_cancer')
+
 # 預設為「無」；使用者點選後輸入內容才改為「有」。
 DEFAULT_NONE = {'surgery': '手術史', 'medication': '用藥', 'allergy': '過敏'}
 
@@ -61,6 +91,31 @@ class Intake:
     measurements: dict = field(default_factory=dict)
     demographics: dict = field(default_factory=dict)
     social: dict = field(default_factory=dict)
+    treatments: dict = field(default_factory=dict)
+
+    def selected_diseases(self):
+        return [d for key in PMH_KEYS for d in self.selections.get(key, [])]
+
+    def set_treatment(self, disease, options, detail=''):
+        if disease not in self.selected_diseases():
+            raise ValueError(f'請先勾選「{disease}」')
+        if not set(options).issubset(TREATMENTS[disease]):
+            raise ValueError('無效治療選項')
+        detail = (detail or '').strip()
+        if options or detail:
+            self.treatments[disease] = {'options': [o for o in TREATMENTS[disease] if o in options], 'detail': detail}
+        else:
+            self.treatments.pop(disease, None)
+
+    def treatment_text(self, disease):
+        record = self.treatments.get(disease)
+        if not record:
+            return ''
+        return '、'.join(record['options'] + ([record['detail']] if record['detail'] else []))
+
+    def disease_with_treatment(self, disease):
+        text = self.treatment_text(disease)
+        return f'{disease}（{text}）' if text else disease
 
     def set_social(self, key, choice, detail=''):
         if key not in SOCIAL:
@@ -97,6 +152,9 @@ class Intake:
             names = '、'.join(v for v in values if v in conflicts)
             raise ValueError(f'「{names}」已在另一頁選為相反答案；請先到另一頁取消該項，再回來選擇。')
         self.selections[key] = list(values)
+        if key in PMH_KEYS:
+            selected = set(self.selected_diseases())
+            self.treatments = {d: t for d, t in self.treatments.items() if d in selected}
 
     def set_measurements(self, values, when):
         if not set(values).issubset(MEASURES):
@@ -158,7 +216,7 @@ class Intake:
         lines.append('【疾病史】')
         for key in ('pmh_chronic', 'pmh_cancer'):
             _, title, _ = next(s for s in SECTIONS if s[0] == key)
-            chosen = self.selections.get(key, [])
+            chosen = [self.disease_with_treatment(d) for d in self.selections.get(key, [])]
             lines.append(f"{title}：{'、'.join(chosen) if chosen else '未勾選'}")
         value('disease_history', '其他疾病／癌症細節')
         section('history')

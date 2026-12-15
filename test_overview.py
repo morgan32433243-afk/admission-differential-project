@@ -126,4 +126,53 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
+    async def test_treatment_panel_flow(self):
+        from overview_prototype import TreatmentPanel, TreatmentChoiceView, TreatmentDetailModal
+        controller, panels = make_overview(12)
+        panel = TreatmentPanel(controller)
+        self.assertTrue(panel.children[0].disabled)
+        sent, opened = [], []
+        class Response:
+            async def send_message(self, content=None, view=None, ephemeral=False, **kw): sent.append((content, view, ephemeral))
+            async def send_modal(self, modal): opened.append(modal)
+            async def edit_message(self, **kwargs): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        controller.case.set_selection('pmh_chronic', ['糖尿病'])
+        panel.rebuild()
+        menu = panel.children[0]
+        self.assertFalse(menu.disabled)
+        menu._values = ['糖尿病']
+        await menu.callback(interaction)
+        content, view, ephemeral = sent[0]
+        self.assertTrue(ephemeral)
+        self.assertIsInstance(view, TreatmentChoiceView)
+        insulin = next(b for b in view.option_buttons if b.option == 'Insulin')
+        await insulin.callback(interaction)
+        self.assertEqual(insulin.label, '✓ Insulin')
+        self.assertIn('糖尿病（Insulin）', case_overview(controller.case))
+        self.assertIn('糖尿病（Insulin）', panel.heading())
+        await insulin.callback(interaction)
+        self.assertNotIn('糖尿病', controller.case.treatments)
+        await view.children[-1].callback(interaction)
+        self.assertIsInstance(opened[0], TreatmentDetailModal)
+        self.assertFalse(await view.interaction_check(SimpleNamespace(user=SimpleNamespace(id=13), response=Response())))
+        view.stop(); panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
+    async def test_treatment_panel_skips_redundant_edits(self):
+        from overview_prototype import TreatmentPanel
+        controller, panels = make_overview(12)
+        panel = TreatmentPanel(controller)
+        edits = []
+        class Msg:
+            async def edit(self, **kw): edits.append(kw)
+        panel.message = Msg(); panel._last_sig = panel.signature()
+        await panel.refresh_message()
+        self.assertEqual(edits, [])
+        controller.case.set_selection('pmh_cancer', ['肺癌'])
+        await panel.refresh_message()
+        self.assertEqual(len(edits), 1)
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
 if __name__ == '__main__': unittest.main()
