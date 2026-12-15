@@ -137,47 +137,44 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
-    async def test_disease_click_opens_treatment_buttons(self):
-        from overview_prototype import TreatmentChoiceView, TreatmentDetailModal
+    async def test_disease_click_switches_panel_in_place(self):
+        from overview_prototype import PmhPanel, TreatmentDetailModal
         controller, panels = make_overview(12)
         panel = next(p for p in panels if p.key == 'pmh_chronic')
-        edits, sent, opened, removed = [], [], [], []
-        class Msg:
-            async def edit(self, **kw): edits.append(kw)
-        panel.message = Msg()
+        self.assertIsInstance(panel, PmhPanel)
+        edits, sent, opened = [], [], []
         class Response:
-            async def send_message(self, content=None, view=None, ephemeral=False, **kw): sent.append((content, view, ephemeral))
+            async def send_message(self, *a, **kw): sent.append(kw)
             async def send_modal(self, modal): opened.append(modal)
-            async def edit_message(self, **kw): removed.append(kw)
+            async def edit_message(self, **kw): edits.append(kw)
         interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
-        dm = next(b for b in panel.children if b.option == '糖尿病')
-        await dm.callback(interaction)
+        label = lambda text: next(b for b in panel.children if b.label == text)
+        await label('糖尿病').callback(interaction)
+        self.assertEqual(sent, [])  # 不另發訊息
         self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
-        content, view, ephemeral = sent[-1]
-        self.assertTrue(ephemeral)
-        self.assertIsInstance(view, TreatmentChoiceView)
-        self.assertEqual(dm.label, '✓ 糖尿病')
-        insulin = next(b for b in view.option_buttons if b.option == 'Insulin')
-        await insulin.callback(interaction)
-        self.assertEqual(insulin.label, '✓ Insulin')
-        self.assertEqual(dm.label, '✓ 糖尿病（Insulin）')
+        self.assertIn('糖尿病 的治療', edits[-1]['content'])
+        self.assertIs(edits[-1]['view'], panel)
+        await label('Insulin').callback(interaction)
+        self.assertIn('目前：Insulin', edits[-1]['content'])
+        self.assertIn('✓ Insulin', [b.label for b in panel.children])
         self.assertIn('糖尿病（Insulin）', case_overview(controller.case))
-        self.assertTrue(edits)
-        # 再點已勾選的病名：不取消，而是再次跳出治療按鈕
-        await dm.callback(interaction)
-        self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
-        view2 = sent[-1][1]
-        self.assertEqual(next(b for b in view2.option_buttons if b.option == 'Insulin').label, '✓ Insulin')
-        await next(b for b in view2.children if b.label == '自填…').callback(interaction)
+        await label('自填…').callback(interaction)
         self.assertIsInstance(opened[0], TreatmentDetailModal)
-        await next(b for b in view2.children if b.label == '移除此疾病').callback(interaction)
+        await label('✓ 完成').callback(interaction)
+        self.assertIsNone(panel.editing)
+        self.assertIn('✓ 糖尿病（Insulin）', [b.label for b in panel.children])
+        # 再點已勾的病：回到治療畫面，不會取消
+        await label('✓ 糖尿病（Insulin）').callback(interaction)
+        self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
+        await label('移除此疾病').callback(interaction)
         self.assertEqual(controller.case.selections['pmh_chronic'], [])
         self.assertNotIn('糖尿病', controller.case.treatments)
-        self.assertEqual(dm.label, '糖尿病')
-        self.assertIsNone(removed[-1]['view'])
-        self.assertFalse(await view.interaction_check(SimpleNamespace(user=SimpleNamespace(id=13), response=Response())))
-        self.assertTrue(all(len(v.children) <= 25 for v in [TreatmentChoiceView(controller, d, panel) for d in ('肝癌',)] if controller.case.set_selection('pmh_cancer', ['肝癌']) is None))
-        view.stop(); controller.stop()
+        self.assertIn('糖尿病', [b.label for b in panel.children])
+        cancer = next(p for p in panels if p.key == 'pmh_cancer')
+        await next(b for b in cancer.children if b.label == '肝癌').callback(interaction)
+        self.assertLessEqual(len(cancer.children), 25)
+        self.assertFalse(await panel.interaction_check(SimpleNamespace(user=SimpleNamespace(id=13), response=Response())))
+        controller.stop()
         for p in panels: p.stop()
 
     async def test_tocc_panel_occupation_button(self):

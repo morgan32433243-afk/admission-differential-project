@@ -131,12 +131,11 @@ class OptionButton(discord.ui.Button):
         case, key, option = self.panel.controller.case, self.panel.key, self.option
         yes = list(case.selections.get(key, []))
         if key in PMH_KEYS:
-            # 點病名＝勾選並直接跳出治療按鈕；已勾選再點＝修改治療（移除在治療按鈕內）。
+            # 點病名＝勾選，同一則訊息原地切換成該病治療按鈕（不另發訊息，畫面不跳動）。
             if option not in yes:
                 case.set_selection(key, yes + [option])
-            view = TreatmentChoiceView(self.panel.controller, option, self.panel)
-            await interaction.response.send_message(view.heading(), view=view, ephemeral=True)
-            await self.panel.redraw()
+            self.panel.editing = option
+            await self.panel.show(interaction)
             await self.panel.controller.after_case_change(interaction)
             return
         if key in TRISTATE:
@@ -186,8 +185,6 @@ class Panel(discord.ui.View):
             await self.message.edit(view=self)
 
     def heading(self):
-        if self.key in PMH_KEYS:
-            return f'【{self.title}】點病名＝有，並跳出治療按鈕（可不選）；再點可修改治療或移除'
         if self.key in TRISTATE:
             return f'【{self.title}】點選切換：未知 → 有 → 無 → 未知'
         return f'【{self.title}】點選選取或取消；未選為未知'
@@ -207,7 +204,7 @@ def make_overview(owner):
             controller.remove_item(item)
         elif isinstance(item, discord.ui.Button) and item.label in ('上一頁', '下一頁'):
             controller.remove_item(item)
-    return controller, [Panel(controller, section) for section in PANELS]
+    return controller, [(PmhPanel if section[0] in PMH_KEYS else Panel)(controller, section) for section in PANELS]
 
 class NotesModal(discord.ui.Modal):
     def __init__(self, controller, title, fields):
@@ -312,85 +309,87 @@ def _owner_only(view):
     return check
 
 class TreatmentDetailModal(discord.ui.Modal):
-    def __init__(self, view):
-        super().__init__(title=view.disease[:30] + '｜治療自填', timeout=600)
-        self.view = view
-        record = view.controller.case.treatments.get(view.disease, {})
+    def __init__(self, panel):
+        super().__init__(title=panel.editing[:30] + '｜治療自填', timeout=600)
+        self.panel, self.disease = panel, panel.editing
+        record = panel.controller.case.treatments.get(self.disease, {})
         self.detail = discord.ui.TextInput(label='治療／分期／年份（清空即刪除）', required=False, max_length=200,
                                            default=record.get('detail') or None)
         self.add_item(self.detail)
 
     async def on_submit(self, interaction):
-        view = self.view
-        case = view.controller.case
-        options = case.treatments.get(view.disease, {}).get('options', [])
+        case = self.panel.controller.case
+        options = case.treatments.get(self.disease, {}).get('options', [])
         try:
-            case.set_treatment(view.disease, options, str(self.detail))
+            case.set_treatment(self.disease, options, str(self.detail))
         except ValueError as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
-        view.refresh()
-        await interaction.response.edit_message(content=view.heading(), view=view)
-        await view.after_change(interaction)
+        await self.panel.show(interaction)
+        await self.panel.controller.after_case_change(interaction)
 
-class TreatmentChoiceView(discord.ui.View):
-    """只有建立者看得到的單一疾病治療按鈕（可複選）＋自填。"""
-    def __init__(self, controller, disease, panel=None):
-        super().__init__(timeout=900)
-        self.controller, self.disease, self.panel = controller, disease, panel
-        self.interaction_check = _owner_only(self)
-        self.option_buttons = []
+class PmhPanel(Panel):
+    """慢性病／癌症：平時顯示病名；點病名後同一則訊息切換成該病治療按鈕，按「完成」回到病名。"""
+    def __init__(self, controller, section):
+        super().__init__(controller, section)
+        self.options = section[2]
+        self.editing = None
+
+    def rebuild(self):
+        self.clear_items()
+        if self.editing is None:
+            for option in self.options:
+                self.add_item(OptionButton(self, option))
+            return
+        case, disease = self.controller.case, self.editing
+        chosen = case.treatments.get(disease, {}).get('options', [])
         for option in TREATMENTS[disease]:
-            button = discord.ui.Button(label=option[:80])
+            on = option in chosen
+            button = discord.ui.Button(label=(('✓ ' if on else '') + option)[:80],
+                                       style=discord.ButtonStyle.success if on else discord.ButtonStyle.secondary)
             async def toggle(interaction, option=option):
-                case = self.controller.case
-                record = case.treatments.get(self.disease, {'options': [], 'detail': ''})
+                record = case.treatments.get(disease, {'options': [], 'detail': ''})
                 options = list(record['options'])
                 options.remove(option) if option in options else options.append(option)
-                try:
-                    case.set_treatment(self.disease, options, record['detail'])
-                except ValueError as exc:
-                    await interaction.response.send_message(str(exc), ephemeral=True)
-                    return
-                self.refresh()
-                await interaction.response.edit_message(content=self.heading(), view=self)
-                await self.after_change(interaction)
+                case.set_treatment(disease, options, record['detail'])
+                await self.show(interaction)
+                await self.controller.after_case_change(interaction)
             button.callback = toggle
-            button.option = option
-            self.option_buttons.append(button)
             self.add_item(button)
         custom = discord.ui.Button(label='自填…', style=discord.ButtonStyle.primary)
         async def open_custom(interaction):
             await interaction.response.send_modal(TreatmentDetailModal(self))
         custom.callback = open_custom
-        self.add_item(custom)
-        if panel is not None:
-            remove = discord.ui.Button(label='移除此疾病', style=discord.ButtonStyle.danger)
-            async def remove_disease(interaction):
-                case = self.controller.case
-                case.set_selection(self.panel.key, [d for d in case.selections.get(self.panel.key, []) if d != self.disease])
-                await interaction.response.edit_message(content=f'已移除「{self.disease}」及其治療。', view=None)
-                self.stop()
-                await self.after_change(interaction)
-            remove.callback = remove_disease
-            self.add_item(remove)
-        self.refresh()
+        remove = discord.ui.Button(label='移除此疾病', style=discord.ButtonStyle.danger)
+        async def remove_disease(interaction):
+            case.set_selection(self.key, [d for d in case.selections.get(self.key, []) if d != disease])
+            self.editing = None
+            await self.show(interaction)
+            await self.controller.after_case_change(interaction)
+        remove.callback = remove_disease
+        done = discord.ui.Button(label='✓ 完成', style=discord.ButtonStyle.success)
+        async def finish(interaction):
+            self.editing = None
+            await self.show(interaction)
+        done.callback = finish
+        for item in (custom, remove, done):
+            self.add_item(item)
 
-    async def after_change(self, interaction):
-        if self.panel is not None:
-            await self.panel.redraw()
-        await self.controller.after_case_change(interaction)
+    async def show(self, interaction):
+        self.rebuild()
+        await interaction.response.edit_message(content=self.heading(), view=self)
 
-    def refresh(self):
-        chosen = self.controller.case.treatments.get(self.disease, {}).get('options', [])
-        for button in self.option_buttons:
-            on = button.option in chosen
-            button.style = discord.ButtonStyle.success if on else discord.ButtonStyle.secondary
-            button.label = ('✓ ' if on else '') + button.option
+    async def redraw(self):
+        self.rebuild()
+        if getattr(self, 'message', None):
+            await self.message.edit(content=self.heading(), view=self)
 
     def heading(self):
-        text = self.controller.case.treatment_text(self.disease) or '未填'
-        return f'【{self.disease}｜治療】可複選，再點取消；分期、年份請用「自填…」。\n目前：{text}'
+        if self.editing is None:
+            return f'【{self.title}】點病名＝有，原地切換到治療選項（可不選）；再點已勾的病可修改或移除'
+        text = self.controller.case.treatment_text(self.editing) or '未填'
+        return (f'【{self.title}｜{self.editing} 的治療】可複選，再點取消；分期、年份用「自填…」。'
+                f'\n目前：{text}\n選完按「✓ 完成」回到病名。')
 
 class SocialModal(discord.ui.Modal):
     def __init__(self, panel, key, choice, prompt, required, default=None):
