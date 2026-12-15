@@ -6,7 +6,7 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
-2026-12-15（Claude Code）：依使用者要求改版疾病史與個人病史；Clinical gateway 19:21、19:32、19:45、19:56、之後一次（Band）經使用者同意重啟並重新連線，**尚未 Discord／iPhone 實測**。
+2026-12-15（Claude Code）：依使用者要求改版疾病史與個人病史；Clinical gateway 19:21、19:32、19:45、19:56、19:59 經使用者同意重啟並重新連線，**尚未 Discord／iPhone 實測**。
 - 疾病史：`pmh_chronic`（20 項常見老年慢性病）、`pmh_cancer`（10 項癌症）點選＝有，未勾選在摘要寫「未勾選」。
 - 補充治療（方案 B，使用者確認治療清單草稿）：`TREATMENTS` 每病常見治療。實測時 iPhone 上「補充治療」下拉選單在勾病後仍顯示灰色（伺服器端已更新），使用者改要求**點病名直接跳出 ephemeral 治療按鈕**（`TreatmentChoiceView`：複選＋「自填…」＋「移除此疾病」）；再點已勾的病名＝修改治療，不再取消；病名按鈕顯示所選治療。`TreatmentPanel` 已刪除，問診訊息減為 26 則。按鈕用縮寫，轉英文診斷時再展開全寫（尚未實作）。取消勾選疾病會一併刪除其治療。
 - 手術／用藥／過敏：`DEFAULT_NONE` 預設「無」，點選輸入內容改為有；相關病史勾「有｜腹部手術」時手術史顯示有。
