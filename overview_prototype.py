@@ -25,7 +25,7 @@ class BasicsPanel(discord.ui.View):
         self.message = None
         select = discord.ui.Select(placeholder='選擇性別（病史記錄）', options=[
             discord.SelectOption(label=value, value=value) for value in ('男性', '女性')
-        ], row=0)
+        ], row=1)
         async def choose_sex(interaction):
             self.controller.case.set_sex(select.values[0])
             await interaction.response.edit_message(content=self.heading(), view=self)
@@ -45,15 +45,15 @@ class BasicsPanel(discord.ui.View):
             record = case.measurements.get(key)
             return f"{record['value']:g} {record['unit']}" if record else '未填'
         return ('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
-                f"性別：{case.demographics.get('sex', '未選')}｜年齡：{show('age')}\n"
-                '選擇性別或輸入年齡；空白為未知。')
+                f"年齡：{show('age')}｜性別：{case.demographics.get('sex', '未選')}\n"
+                '先輸入年齡，再選擇性別；空白為未知。')
 
     async def refresh_message(self, interaction):
         if self.message:
             await self.message.edit(content=self.heading(), view=self)
         await self.controller.after_case_change(interaction)
 
-    @discord.ui.button(label='輸入年齡', style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label='輸入年齡', style=discord.ButtonStyle.primary, row=0)
     async def age(self, interaction, button):
         await interaction.response.send_modal(MeasureModal(self.controller, 'age', self.refresh_message))
 

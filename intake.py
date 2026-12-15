@@ -189,8 +189,7 @@ class Intake:
         self.values.update({k: v.strip() for k, v in values.items()})
 
     def summary(self):
-        lines = ["【基本資料與主訴】", "主訴：腹痛（虛構案例）",
-                 "性別（病史記錄）：" + self.demographics.get('sex', '未選')]
+        lines = ["【基本資料與主訴】", "主訴：腹痛（虛構案例）"]
         def measure(keys):
             for key in keys:
                 record = self.measurements.get(key)
@@ -207,6 +206,7 @@ class Intake:
                 negative_title = next((t for k, t, _ in SECTIONS if k == key + '_no'), title + '明確陰性')
                 lines.append(f"{negative_title}：{'、'.join(no)}")
         measure(['age'])
+        lines.append("性別（病史記錄）：" + self.demographics.get('sex', '未選'))
         lines.append("【Present illness】")
         for key in ('location', 'quality', 'onset', 'course', 'precipitating', 'exacerbating', 'relieving', 'radiation', 'associated'):
             section(key)

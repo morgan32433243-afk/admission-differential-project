@@ -1,4 +1,5 @@
 import unittest
+import discord
 from types import SimpleNamespace
 from overview_prototype import make_overview, send_overview, PANELS, BasicsPanel, case_overview
 from intake import Intake
@@ -65,7 +66,10 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller.case.set_sex('女性')
         controller.case.set_measurements({'age':'55', 'spo2':'97'})
         self.assertIn('女性', basics.heading())
-        self.assertIn('年齡：55 歲\n', basics.heading())
+        self.assertIn('年齡：55 歲｜性別：女性', basics.heading())
+        self.assertEqual([c.row for c in basics.children if isinstance(c, discord.ui.Button)], [0])
+        summary = controller.case.summary()
+        self.assertLess(summary.index('年齡：55 歲'), summary.index('性別（病史記錄）：女性'))
         self.assertIn('性別：女性', basics.heading())
         with self.assertRaises(ValueError):
             controller.case.set_sex('未知')
