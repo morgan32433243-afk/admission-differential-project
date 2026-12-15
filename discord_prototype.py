@@ -90,7 +90,7 @@ GROUPS = {
     'blood_cbc2':('血球 ②', ['segment','band']),
     'blood_inflam':('發炎', ['crp','procalcitonin']),
     'blood_renal':('腎功能', ['bun','creatinine']),
-    'blood_liver':('肝功能', ['ast','alt']),
+    'blood_liver':('肝功能', ['ast','alt','albumin','glucose']),
     'blood_lyte1':('電解質 ①', ['sodium','potassium','chloride']),
     'blood_lyte2':('電解質 ②', ['calcium','magnesium','phosphate']),
     'blood_gas':('血液氣體', ['ph','pco2','hco3','lactate']),
@@ -99,8 +99,7 @@ GROUPS = {
     'blood_cardiac':('心臟', ['troponin','ck','ntprobnp']),
     'blood_coag':('凝血', ['pt','inr','aptt','ddimer']),
     'urine':('尿液鏡檢', ['urine_wbc','urine_rbc']),
-    'blood_other1':('其他 ①', ['glucose','albumin','ammonia','bhb','tsh']),
-    'blood_other2':('其他 ②', ['uric_acid','ldh']),
+    'blood_other':('其他', ['ammonia','bhb','tsh','uric_acid','ldh']),
 }
 
 class MeasureModal(discord.ui.Modal):

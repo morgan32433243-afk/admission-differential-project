@@ -215,10 +215,10 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         labels = [c.label for c in panel.children]
         self.assertEqual(labels[:13], ['血球 ①', '血球 ②', '發炎', '腎功能', '肝功能', '電解質 ①', '電解質 ②',
                                        '血液氣體', '膽道胰臟 ①', '膽道胰臟 ②', '心臟', '凝血', '尿液鏡檢'])
-        self.assertEqual(labels[-2:], ['其他 ①', '其他 ②'])
+        self.assertEqual(labels[-1], '其他')
         self.assertLessEqual(len(panel.children), 25)
         self.assertEqual(GROUPS['blood_renal'][1], ['bun', 'creatinine'])
-        self.assertEqual(GROUPS['blood_liver'][1], ['ast', 'alt'])
+        self.assertEqual(GROUPS['blood_liver'][1], ['ast', 'alt', 'albumin', 'glucose'])
         class Response:
             async def edit_message(self, **kw): pass
             async def send_modal(self, modal): pass
@@ -259,6 +259,26 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         modal.detail._value = 'E. coli'
         await modal.on_submit(interaction)
         self.assertIn('Urine culture: positive (E. coli)', case_overview(controller.case))
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
+    async def test_rapid_test_panel(self):
+        from overview_prototype import RapidTestPanel
+        controller, panels = make_overview(12)
+        panel = RapidTestPanel(controller)
+        self.assertEqual(len(panel.children), 7)
+        class Response:
+            async def edit_message(self, **kw): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        flu = panel.toggles['flu_a']
+        await flu.callback(interaction)
+        self.assertEqual(flu.label, 'Influenza A｜陽性')
+        summary = controller.case.summary()
+        self.assertIn('- Influenza A：陽性', summary)
+        self.assertLess(summary.index('【快篩】'), summary.index('【微生物培養】'))
+        self.assertLess(summary.index('檢驗／影像及時間'), summary.index('【快篩】'))
+        await flu.callback(interaction); await flu.callback(interaction)
+        self.assertIn('快篩：未知／未驗', controller.case.summary())
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 

@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal, GROUPS
-from intake import MEASURES, QUALITATIVE, CULTURES, CULTURE_STATES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
+from intake import MEASURES, QUALITATIVE, RAPID_TESTS, CULTURES, CULTURE_STATES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -459,7 +459,38 @@ class LabPanel(discord.ui.View):
         return True
 
 LAB_ORDER = ['blood_cbc1', 'blood_cbc2', 'blood_inflam', 'blood_renal', 'blood_liver', 'blood_lyte1', 'blood_lyte2',
-             'blood_gas', 'blood_bil1', 'blood_bil2', 'blood_cardiac', 'blood_coag', 'urine', 'blood_other1', 'blood_other2']
+             'blood_gas', 'blood_bil1', 'blood_bil2', 'blood_cardiac', 'blood_coag', 'urine', 'blood_other']
+
+class RapidTestPanel(discord.ui.View):
+    """快篩：點選切換 未驗 → 陽性 → 陰性 → 未驗。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.toggles = {}
+        for key in RAPID_TESTS:
+            button = discord.ui.Button()
+            async def cycle(interaction, key=key):
+                case = self.controller.case
+                case.set_qualitative(key, LabPanel.CYCLE[case.qualitative.get(key)])
+                self.refresh()
+                await interaction.response.edit_message(view=self)
+                await self.controller.after_case_change(interaction)
+            button.callback = cycle
+            self.toggles[key] = button
+            self.add_item(button)
+        self.refresh()
+
+    def refresh(self):
+        for key, button in self.toggles.items():
+            result = self.controller.case.qualitative.get(key)
+            button.label = f"{RAPID_TESTS[key]}｜{result or '未驗'}"
+            button.style = {'陽性': discord.ButtonStyle.danger, '陰性': discord.ButtonStyle.success}.get(result, discord.ButtonStyle.secondary)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
 
 class CultureModal(discord.ui.Modal):
     def __init__(self, panel, key, state, prompt):
@@ -558,6 +589,7 @@ async def send_overview(channel, owner):
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)
     await channel.send('【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。', view=LabPanel(controller))
+    await channel.send('【快篩】點選切換 未驗 → 陽性 → 陰性。', view=RapidTestPanel(controller))
     culture = CulturePanel(controller)
     await channel.send(culture.heading(), view=culture)
     await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])

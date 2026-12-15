@@ -30,7 +30,7 @@ MEASURES = {
     'segment':('Segment','%'), 'band':('Band','%'),
     'crp':('CRP','mg/dL'), 'procalcitonin':('Procalcitonin','ng/mL'),
     'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'),
-    'ast':('AST','U/L'), 'alt':('ALT','U/L'),
+    'ast':('AST','U/L'), 'alt':('ALT','U/L'), 'albumin':('Albumin','g/dL'), 'glucose':('Glucose','mg/dL'),
     'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'), 'chloride':('Cl','mmol/L'),
     'calcium':('Ca','mg/dL'), 'magnesium':('Mg','mg/dL'), 'phosphate':('P','mg/dL'),
     'ph':('pH','—'), 'pco2':('pCO₂','mmHg'), 'hco3':('HCO₃⁻','mmol/L'), 'lactate':('Lactate','mmol/L'),
@@ -39,12 +39,15 @@ MEASURES = {
     'troponin':('Troponin I／hs-Troponin','ng/L'), 'ck':('CK','U/L'), 'ntprobnp':('NT-proBNP','pg/mL'),
     'pt':('PT','sec'), 'inr':('INR','ratio'), 'aptt':('aPTT','sec'), 'ddimer':('D-dimer','µg/mL FEU'),
     'urine_wbc':('尿 WBC','/HPF'), 'urine_rbc':('尿 RBC','/HPF'),
-    'glucose':('Glucose','mg/dL'), 'albumin':('Albumin','g/dL'), 'ammonia':('Ammonia','µg/dL'),
+    'ammonia':('Ammonia','µg/dL'),
     'bhb':('β-hydroxybutyrate','mmol/L'), 'tsh':('TSH','µIU/mL'),
     'uric_acid':('Uric acid','mg/dL'), 'ldh':('LDH','U/L'),
 }
 # 陰陽性檢驗：點選切換 未驗 → 陽性 → 陰性 → 未驗
 QUALITATIVE = {'nitrite': '尿 Nitrite', 'urine_ketone': '尿 Ketone', 'pregnancy': '驗孕'}
+# 快篩（2026-12-15 使用者要求加入；項目為 Claude 預設，待使用者確認）
+RAPID_TESTS = {'flu_a': 'Influenza A', 'flu_b': 'Influenza B', 'covid': 'COVID-19', 'rsv': 'RSV',
+               'dengue_ns1': 'Dengue NS1', 'pneumococcal_ag': '尿液肺炎鏈球菌抗原', 'legionella_ag': '尿液退伍軍人菌抗原'}
 # 微生物培養：預設未送（摘要不列）。value: (英文名, 陽性時提示, 已送時提示)
 CULTURES = {
     'blood_culture': ('Blood culture', '菌種（必填）', None),
@@ -152,7 +155,7 @@ class Intake:
         return f'{CULTURES[key][0]}: {text}'
 
     def set_qualitative(self, key, result):
-        if key not in QUALITATIVE or result not in ('陽性', '陰性', None):
+        if key not in {**QUALITATIVE, **RAPID_TESTS} or result not in ('陽性', '陰性', None):
             raise ValueError('無效檢驗結果')
         if result is None:
             self.qualitative.pop(key, None)
@@ -305,11 +308,14 @@ class Intake:
         lines.append('【抽血與其他檢驗】')
         measure([k for k in MEASURES if k not in ('age', 'sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2')])
         lines.extend(f'- {label}：{self.qualitative[key]}' for key, label in QUALITATIVE.items() if key in self.qualitative)
+        value('labs', '檢驗／影像及時間（原補充欄）')
+        lines.append('【快篩】')
+        rapid = [f'- {label}：{self.qualitative[key]}' for key, label in RAPID_TESTS.items() if key in self.qualitative]
+        lines.extend(rapid or ['快篩：未知／未驗'])
         lines.append('【微生物培養】')
         lines.extend(self.culture_line(k) for k in CULTURES if k in self.cultures)
         if not self.cultures:
             lines.append('微生物培養：未知／未送')
-        value('labs', '檢驗／影像及時間（原補充欄）')
         lines.append('【影像檢查】')
         value('imaging', '影像種類、時間及結果')
         lines.append('未填項目為未知，不能視為陰性。')
