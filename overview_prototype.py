@@ -1,8 +1,8 @@
 """Multi-message Discord overview for synthetic abdominal-pain cases."""
 import discord
 from intake import SECTIONS
-from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES, QUALITATIVE, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
+from discord_prototype import IntakeView, MeasureModal, GROUPS
+from intake import MEASURES, QUALITATIVE, CULTURES, CULTURE_STATES, DEFAULT_NONE, SOCIAL, SOCIAL_OTHER, TOCC, HISTORY_FIELDS, TREATMENTS, PMH_KEYS
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -417,30 +417,33 @@ class SocialPanel(discord.ui.View):
             return False
         return True
 
-class UrinePanel(discord.ui.View):
-    """尿液：鏡檢數值用表單；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。"""
+class LabPanel(discord.ui.View):
+    """抽血與尿液依使用者指定順序排成一則訊息；尿液後接 Nitrite／Ketone／驗孕切換（未驗 → 陽性 → 陰性）。"""
     CYCLE = {None: '陽性', '陽性': '陰性', '陰性': None}
 
     def __init__(self, controller):
         super().__init__(timeout=1800)
         self.controller = controller
-        micro = discord.ui.Button(label='尿液鏡檢（WBC、RBC）', style=discord.ButtonStyle.primary, row=0)
-        async def open_modal(interaction):
-            await interaction.response.send_modal(MeasureModal(controller, 'urine'))
-        micro.callback = open_modal
-        self.add_item(micro)
         self.toggles = {}
-        for key in QUALITATIVE:
-            button = discord.ui.Button(row=1)
-            async def toggle(interaction, key=key):
-                case = self.controller.case
-                case.set_qualitative(key, self.CYCLE[case.qualitative.get(key)])
-                self.refresh()
-                await interaction.response.edit_message(view=self)
-                await self.controller.after_case_change(interaction)
-            button.callback = toggle
-            self.toggles[key] = button
+        for group in LAB_ORDER:
+            title = GROUPS[group][0]
+            button = discord.ui.Button(label=title, style=discord.ButtonStyle.primary)
+            async def open_modal(interaction, group=group):
+                await interaction.response.send_modal(MeasureModal(controller, group))
+            button.callback = open_modal
             self.add_item(button)
+            if group == 'urine':
+                for key in QUALITATIVE:
+                    toggle = discord.ui.Button()
+                    async def cycle(interaction, key=key):
+                        case = self.controller.case
+                        case.set_qualitative(key, self.CYCLE[case.qualitative.get(key)])
+                        self.refresh()
+                        await interaction.response.edit_message(view=self)
+                        await self.controller.after_case_change(interaction)
+                    toggle.callback = cycle
+                    self.toggles[key] = toggle
+                    self.add_item(toggle)
         self.refresh()
 
     def refresh(self):
@@ -455,9 +458,63 @@ class UrinePanel(discord.ui.View):
             return False
         return True
 
-LAB_BUTTONS = [('blood1', '血球'), ('blood_diff', '白血球分類'), ('blood2', '腎功能與電解質'), ('blood_glucose', '血糖與鈣磷鎂'),
-               ('blood3', '肝膽'), ('blood_bil', '膽紅素與胰臟'), ('blood4', '發炎'), ('blood_cardiac', '心臟'),
-               ('blood_coag', '凝血'), ('blood_gas', '血液氣體'), ('blood_other', '其他檢驗')]
+LAB_ORDER = ['blood_cbc1', 'blood_cbc2', 'blood_inflam', 'blood_renal', 'blood_liver', 'blood_lyte1', 'blood_lyte2',
+             'blood_gas', 'blood_bil1', 'blood_bil2', 'blood_cardiac', 'blood_coag', 'urine', 'blood_other1', 'blood_other2']
+
+class CultureModal(discord.ui.Modal):
+    def __init__(self, panel, key, state, prompt):
+        super().__init__(title=CULTURES[key][0] + '｜虛構案例', timeout=600)
+        self.panel, self.key, self.state = panel, key, state
+        self.detail = discord.ui.TextInput(label=prompt[:45], required=True, max_length=200)
+        self.add_item(self.detail)
+
+    async def on_submit(self, interaction):
+        try:
+            self.panel.controller.case.set_culture(self.key, self.state, str(self.detail))
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc) + '；未儲存。', ephemeral=True)
+            return
+        self.panel.rebuild()
+        await interaction.response.edit_message(content=self.panel.heading(), view=self.panel)
+        await self.panel.controller.after_case_change(interaction)
+
+class CulturePanel(discord.ui.View):
+    """血液／尿液／痰液／其他培養，各一個下拉：未送（預設）、已送待報告、陰性、陽性（輸入菌種）。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.rebuild()
+
+    def rebuild(self):
+        self.clear_items()
+        case = self.controller.case
+        for row, (key, (title, positive_prompt, pending_prompt)) in enumerate(CULTURES.items()):
+            current = case.cultures.get(key, {}).get('state', 'not_sent')
+            menu = discord.ui.Select(placeholder=title, row=row, options=[
+                discord.SelectOption(label=f'{title}: {label}', value=state, default=state == current)
+                for state, label in CULTURE_STATES.items()])
+            async def chosen(interaction, key=key, menu=menu, positive_prompt=positive_prompt, pending_prompt=pending_prompt):
+                state = menu.values[0]
+                prompt = positive_prompt if state == 'positive' else pending_prompt if state in ('pending', 'negative') else None
+                if prompt:
+                    await interaction.response.send_modal(CultureModal(self, key, state, prompt))
+                    return
+                self.controller.case.set_culture(key, state)
+                self.rebuild()
+                await interaction.response.edit_message(content=self.heading(), view=self)
+                await self.controller.after_case_change(interaction)
+            menu.callback = chosen
+            self.add_item(menu)
+
+    def heading(self):
+        case = self.controller.case
+        return '\n'.join(['【微生物培養】預設未送；選「陽性」輸入菌種。'] + [case.culture_line(k) for k in CULTURES])
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
 
 class MeasurePanel(discord.ui.View):
     def __init__(self, controller, groups):
@@ -500,7 +557,8 @@ async def send_overview(channel, owner):
             await channel.send('【生命徵象】輸入血壓、心率、呼吸、體溫及血氧。', view=MeasurePanel(controller, [('vitals1', '血壓、心率、呼吸'), ('vitals_temperature', '體溫、血氧')]))
             await notes('理學檢查補充', [('exam_notes', '理學檢查發現')])
         panel.message = await channel.send(panel.heading(), view=panel)
-    await channel.send('【抽血與其他檢驗】請選擇檢驗組別；空白為未驗。', view=MeasurePanel(controller, LAB_BUTTONS))
-    await channel.send('【尿液】鏡檢輸入數值；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。', view=UrinePanel(controller))
+    await channel.send('【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。', view=LabPanel(controller))
+    culture = CulturePanel(controller)
+    await channel.send(culture.heading(), view=culture)
     await notes('影像檢查', [('imaging', '檢查種類、時間及結果')])
     await channel.send('【抽血、完整摘要與鑑別】選擇數值表單；確認摘要後選擇模型。', view=controller)

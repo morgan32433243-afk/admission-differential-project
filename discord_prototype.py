@@ -85,19 +85,22 @@ GROUPS = {
     'vitals_temperature':('體溫與血氧', ['temperature', 'spo2']),
     'vitals1':('生命徵象 1', ['sbp','dbp','hr','rr']),
     'vitals2':('基本資料及生命徵象 2', ['age','temperature','spo2']),
-    # Discord 表單一次最多 5 格
-    'blood1':('血球', ['wbc','hb','hct','platelets']),
-    'blood_diff':('白血球分類', ['segment','band']),
-    'blood2':('腎功能與電解質', ['bun','creatinine','sodium','potassium','chloride']),
-    'blood_glucose':('血糖與鈣磷鎂', ['glucose','calcium','magnesium','phosphate','albumin']),
-    'blood3':('肝膽', ['ast','alt','alp','ggt']),
-    'blood_bil':('膽紅素與胰臟', ['bilirubin','direct_bilirubin','lipase','amylase']),
-    'blood4':('發炎', ['crp','procalcitonin']),
+    # Discord 表單一次最多 5 格；超過拆成 ①②（使用者 2026-12-15 指定分組順序）
+    'blood_cbc1':('血球 ①', ['wbc','hb','hct','platelets']),
+    'blood_cbc2':('血球 ②', ['segment','band']),
+    'blood_inflam':('發炎', ['crp','procalcitonin']),
+    'blood_renal':('腎功能', ['bun','creatinine']),
+    'blood_liver':('肝功能', ['ast','alt']),
+    'blood_lyte1':('電解質 ①', ['sodium','potassium','chloride']),
+    'blood_lyte2':('電解質 ②', ['calcium','magnesium','phosphate']),
+    'blood_gas':('血液氣體', ['ph','pco2','hco3','lactate']),
+    'blood_bil1':('膽道胰臟 ①', ['bilirubin','direct_bilirubin','alp','ggt']),
+    'blood_bil2':('膽道胰臟 ②', ['lipase','amylase']),
     'blood_cardiac':('心臟', ['troponin','ck','ntprobnp']),
     'blood_coag':('凝血', ['pt','inr','aptt','ddimer']),
-    'blood_gas':('血液氣體', ['ph','pco2','hco3','lactate']),
-    'blood_other':('其他檢驗', ['ammonia','bhb','tsh','uric_acid','ldh']),
     'urine':('尿液鏡檢', ['urine_wbc','urine_rbc']),
+    'blood_other1':('其他 ①', ['glucose','albumin','ammonia','bhb','tsh']),
+    'blood_other2':('其他 ②', ['uric_acid','ldh']),
 }
 
 class MeasureModal(discord.ui.Modal):

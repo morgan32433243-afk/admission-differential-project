@@ -25,26 +25,34 @@ SECTIONS = [
 MEASURES = {
     'age':('年齡','歲'), 'sbp':('收縮壓','mmHg'), 'dbp':('舒張壓','mmHg'), 'hr':('心率','次/min'), 'rr':('呼吸頻率','次/min'),
     'temperature':('體溫','°C'), 'spo2':('SpO₂','%'),
-    # 抽血：2026-12-15 使用者確認清單（刪除 CK-MB）。順序即摘要順序。
+    # 抽血：2026-12-15 使用者確認項目（刪除 CK-MB）及分組順序；順序即摘要順序。
     'wbc':('WBC','×10³/µL'), 'hb':('Hb','g/dL'), 'hct':('Hct','%'), 'platelets':('Platelet','×10³/µL'),
     'segment':('Segment','%'), 'band':('Band','%'),
-    'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'), 'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'),
-    'chloride':('Cl','mmol/L'),
-    'glucose':('Glucose','mg/dL'), 'calcium':('Ca','mg/dL'), 'magnesium':('Mg','mg/dL'), 'phosphate':('P','mg/dL'),
-    'albumin':('Albumin','g/dL'),
-    'ast':('AST','U/L'), 'alt':('ALT','U/L'), 'alp':('ALP','U/L'), 'ggt':('γ-GT','U/L'),
-    'bilirubin':('總 bilirubin','mg/dL'), 'direct_bilirubin':('Direct bilirubin','mg/dL'),
-    'lipase':('Lipase','U/L'), 'amylase':('Amylase','U/L'),
     'crp':('CRP','mg/dL'), 'procalcitonin':('Procalcitonin','ng/mL'),
+    'bun':('BUN','mg/dL'), 'creatinine':('Creatinine','mg/dL'),
+    'ast':('AST','U/L'), 'alt':('ALT','U/L'),
+    'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'), 'chloride':('Cl','mmol/L'),
+    'calcium':('Ca','mg/dL'), 'magnesium':('Mg','mg/dL'), 'phosphate':('P','mg/dL'),
+    'ph':('pH','—'), 'pco2':('pCO₂','mmHg'), 'hco3':('HCO₃⁻','mmol/L'), 'lactate':('Lactate','mmol/L'),
+    'bilirubin':('總 bilirubin','mg/dL'), 'direct_bilirubin':('Direct bilirubin','mg/dL'), 'alp':('ALP','U/L'), 'ggt':('γ-GT','U/L'),
+    'lipase':('Lipase','U/L'), 'amylase':('Amylase','U/L'),
     'troponin':('Troponin I／hs-Troponin','ng/L'), 'ck':('CK','U/L'), 'ntprobnp':('NT-proBNP','pg/mL'),
     'pt':('PT','sec'), 'inr':('INR','ratio'), 'aptt':('aPTT','sec'), 'ddimer':('D-dimer','µg/mL FEU'),
-    'ph':('pH','—'), 'pco2':('pCO₂','mmHg'), 'hco3':('HCO₃⁻','mmol/L'), 'lactate':('Lactate','mmol/L'),
-    'ammonia':('Ammonia','µg/dL'), 'bhb':('β-hydroxybutyrate','mmol/L'), 'tsh':('TSH','µIU/mL'),
-    'uric_acid':('Uric acid','mg/dL'), 'ldh':('LDH','U/L'),
     'urine_wbc':('尿 WBC','/HPF'), 'urine_rbc':('尿 RBC','/HPF'),
+    'glucose':('Glucose','mg/dL'), 'albumin':('Albumin','g/dL'), 'ammonia':('Ammonia','µg/dL'),
+    'bhb':('β-hydroxybutyrate','mmol/L'), 'tsh':('TSH','µIU/mL'),
+    'uric_acid':('Uric acid','mg/dL'), 'ldh':('LDH','U/L'),
 }
 # 陰陽性檢驗：點選切換 未驗 → 陽性 → 陰性 → 未驗
 QUALITATIVE = {'nitrite': '尿 Nitrite', 'urine_ketone': '尿 Ketone', 'pregnancy': '驗孕'}
+# 微生物培養：預設未送（摘要不列）。value: (英文名, 陽性時提示, 已送時提示)
+CULTURES = {
+    'blood_culture': ('Blood culture', '菌種（必填）', None),
+    'urine_culture': ('Urine culture', '菌種（必填）', None),
+    'sputum_culture': ('Sputum culture', '菌種（必填）', None),
+    'other_culture': ('Other culture', '檢體及菌種（必填）', '檢體（必填）'),
+}
+CULTURE_STATES = {'not_sent': '未送', 'pending': '已送待報告', 'negative': '陰性', 'positive': '陽性'}
 
 # 慢性病／癌症治療快速選項（2026-12-15 使用者確認草稿）；每項另有「自填」。
 _CANCER_COMMON = ["s/p operation", "Under C/T", "s/p C/T", "R/T", "Target therapy", "Immunotherapy", "Hormone therapy",
@@ -120,6 +128,28 @@ class Intake:
     social: dict = field(default_factory=dict)
     treatments: dict = field(default_factory=dict)
     qualitative: dict = field(default_factory=dict)
+    cultures: dict = field(default_factory=dict)
+
+    def set_culture(self, key, state, detail=''):
+        if key not in CULTURES or state not in CULTURE_STATES:
+            raise ValueError('無效培養結果')
+        detail = (detail or '').strip()
+        _, positive_prompt, pending_prompt = CULTURES[key]
+        if state == 'not_sent':
+            self.cultures.pop(key, None)
+            return
+        need = positive_prompt if state == 'positive' else pending_prompt if state in ('pending', 'negative') else None
+        if need and not detail:
+            raise ValueError(f'{CULTURES[key][0]}：{need}')
+        self.cultures[key] = {'state': state, 'detail': detail}
+
+    def culture_line(self, key):
+        record = self.cultures.get(key)
+        state = record['state'] if record else 'not_sent'
+        text = {'not_sent': 'not sent', 'pending': 'pending', 'negative': 'no growth', 'positive': 'positive'}[state]
+        if record and record['detail']:
+            text += f" ({record['detail']})"
+        return f'{CULTURES[key][0]}: {text}'
 
     def set_qualitative(self, key, result):
         if key not in QUALITATIVE or result not in ('陽性', '陰性', None):
@@ -275,6 +305,10 @@ class Intake:
         lines.append('【抽血與其他檢驗】')
         measure([k for k in MEASURES if k not in ('age', 'sbp', 'dbp', 'hr', 'rr', 'temperature', 'spo2')])
         lines.extend(f'- {label}：{self.qualitative[key]}' for key, label in QUALITATIVE.items() if key in self.qualitative)
+        lines.append('【微生物培養】')
+        lines.extend(self.culture_line(k) for k in CULTURES if k in self.cultures)
+        if not self.cultures:
+            lines.append('微生物培養：未知／未送')
         value('labs', '檢驗／影像及時間（原補充欄）')
         lines.append('【影像檢查】')
         value('imaging', '影像種類、時間及結果')

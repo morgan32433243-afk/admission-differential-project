@@ -149,5 +149,20 @@ class IntakeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             case.set_qualitative('nitrite', '弱陽性')
 
+    def test_culture_validation(self):
+        case = Intake()
+        self.assertIn('微生物培養：未知／未送', case.summary())
+        with self.assertRaises(ValueError):
+            case.set_culture('blood_culture', 'positive', '')
+        with self.assertRaises(ValueError):
+            case.set_culture('other_culture', 'pending', '')
+        case.set_culture('other_culture', 'pending', 'ascites')
+        case.set_culture('sputum_culture', 'negative')
+        text = case.summary()
+        self.assertIn('Other culture: pending (ascites)', text)
+        self.assertIn('Sputum culture: no growth', text)
+        case.set_culture('sputum_culture', 'not_sent')
+        self.assertNotIn('Sputum', case.summary())
+
 if __name__ == "__main__":
     unittest.main()

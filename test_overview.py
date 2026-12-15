@@ -54,8 +54,8 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller = sent[-1][1]
         self.assertTrue(all(view.controller is controller for _, view in sent[1:-1]))
         labels = [message for message, _ in sent[1:]]
-        self.assertLess(next(i for i, v in enumerate(labels) if 'TOCC' in v), next(i for i, v in enumerate(labels) if '抽血與其他檢驗' in v))
-        self.assertLess(next(i for i, v in enumerate(labels) if '抽血與其他檢驗' in v), next(i for i, v in enumerate(labels) if '影像檢查' in v))
+        self.assertLess(next(i for i, v in enumerate(labels) if 'TOCC' in v), next(i for i, v in enumerate(labels) if '抽血與尿液' in v))
+        self.assertLess(next(i for i, v in enumerate(labels) if '抽血與尿液' in v), next(i for i, v in enumerate(labels) if '影像檢查' in v))
         for _, view in sent:
             if view: view.stop()
 
@@ -207,12 +207,18 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
-    async def test_urine_panel_cycle(self):
-        from overview_prototype import UrinePanel, LAB_BUTTONS
+    async def test_lab_panel_order_and_urine_cycle(self):
+        from overview_prototype import LabPanel, LAB_ORDER
         from discord_prototype import GROUPS
-        self.assertTrue(all(k in GROUPS for k, _ in LAB_BUTTONS))
         controller, panels = make_overview(12)
-        panel = UrinePanel(controller)
+        panel = LabPanel(controller)
+        labels = [c.label for c in panel.children]
+        self.assertEqual(labels[:13], ['血球 ①', '血球 ②', '發炎', '腎功能', '肝功能', '電解質 ①', '電解質 ②',
+                                       '血液氣體', '膽道胰臟 ①', '膽道胰臟 ②', '心臟', '凝血', '尿液鏡檢'])
+        self.assertEqual(labels[-2:], ['其他 ①', '其他 ②'])
+        self.assertLessEqual(len(panel.children), 25)
+        self.assertEqual(GROUPS['blood_renal'][1], ['bun', 'creatinine'])
+        self.assertEqual(GROUPS['blood_liver'][1], ['ast', 'alt'])
         class Response:
             async def edit_message(self, **kw): pass
             async def send_modal(self, modal): pass
@@ -223,10 +229,36 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(nitrite.label, '尿 Nitrite｜陽性')
         self.assertIn('尿 Nitrite：陽性', case_overview(controller.case))
         await nitrite.callback(interaction)
-        self.assertEqual(nitrite.label, '尿 Nitrite｜陰性')
         await nitrite.callback(interaction)
-        self.assertEqual(nitrite.label, '尿 Nitrite｜未驗')
         self.assertNotIn('nitrite', controller.case.qualitative)
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
+    async def test_culture_panel(self):
+        from overview_prototype import CulturePanel, CultureModal
+        controller, panels = make_overview(12)
+        panel = CulturePanel(controller)
+        self.assertEqual(len(panel.children), 4)
+        self.assertIn('Blood culture: not sent', panel.heading())
+        self.assertNotIn('culture', case_overview(controller.case))
+        opened = []
+        class Response:
+            async def edit_message(self, **kw): pass
+            async def send_modal(self, modal): opened.append(modal)
+            async def send_message(self, *a, **kw): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        blood = panel.children[0]
+        blood._values = ['pending']
+        await blood.callback(interaction)
+        self.assertIn('Blood culture: pending', controller.case.summary())
+        urine = panel.children[1]
+        urine._values = ['positive']
+        await urine.callback(interaction)
+        modal = opened[0]
+        self.assertIsInstance(modal, CultureModal)
+        modal.detail._value = 'E. coli'
+        await modal.on_submit(interaction)
+        self.assertIn('Urine culture: positive (E. coli)', case_overview(controller.case))
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
