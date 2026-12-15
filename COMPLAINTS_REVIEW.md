@@ -12,6 +12,18 @@
 | 腸胃道出血（gi_bleeding） | 腸胃肝膽 | 5 | 5 | 1 | 草稿，待醫師審閱 |
 | 暈厥（syncope） | 心肺 | 5 | 3 | 1 | 草稿，待醫師審閱 |
 | 全身無力（weakness） | 感染與全身 | 5 | 7 | 1 | 草稿，待醫師審閱 |
+| 頭暈眩暈（dizziness） | 神經 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 頭痛（headache） | 神經 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 單側肢體無力（focal_weakness） | 神經 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 抽搐（seizure） | 神經 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 心悸（palpitation） | 心肺 | 5 | 4 | 2 | 草稿，待醫師審閱 |
+| 咳嗽咳血（cough_hemoptysis） | 心肺 | 5 | 4 | 2 | 草稿，待醫師審閱 |
+| 下肢水腫（leg_edema） | 心肺 | 5 | 4 | 2 | 草稿，待醫師審閱 |
+| 噁心嘔吐（nausea_vomiting） | 腸胃肝膽 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 腹瀉（diarrhea） | 腸胃肝膽 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 黃疸（jaundice） | 腸胃肝膽 | 5 | 4 | 2 | 草稿，待醫師審閱 |
+| 排尿症狀（urinary_symptoms） | 腎泌尿 | 5 | 3 | 2 | 草稿，待醫師審閱 |
+| 背腰痛（back_flank_pain） | 腎泌尿 | 5 | 3 | 2 | 草稿，待醫師審閱 |
 
 ## 腹痛（abdominal_pain）
 
@@ -215,6 +227,294 @@
 **建議影像：** 依臨床線索選擇影像
 
 **模型提示：** 釐清疲倦、全身肌力下降或局部無力，注意血糖、脫水、藥物與電解質；避免未詢問視為陰性。
+
+## 頭暈眩暈（dizziness）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（dizziness_course） | multi | 旋轉感、快要昏倒、走路不穩、頭重腳輕 |
+| 表現與情境（dizziness_pattern） | multi | 姿勢改變、翻身誘發、持續發作、反覆發作 |
+| 伴隨症狀（dizziness_associated） | tristate | 耳鳴、聽力下降、嘔吐、複視、胸痛 |
+| 相關病史與用藥（dizziness_history） | tristate | 近期新藥、近期頭部外傷 |
+| 理學檢查（dizziness_exam） | tristate | 眼震、步態不穩、局部神經缺損 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 突發局部神經缺損、無法站立、持續意識改變
+
+**主要鑑別：** Benign paroxysmal positional vertigo；Vestibular neuritis；Orthostatic hypotension
+
+**不可遺漏：** Posterior circulation stroke；Cardiac arrhythmia；Intracranial hemorrhage
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_lyte1、blood_liver
+
+**建議影像：** 依情況腦部磁振造影
+
+**模型提示：** 先區分旋轉感、近暈厥與平衡障礙；持續症狀合併神經異常時留意中樞病因。
+
+## 頭痛（headache）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（headache_course） | multi | 突發、漸進、反覆、持續 |
+| 表現與情境（headache_pattern） | multi | 單側、雙側、枕部、全頭 |
+| 伴隨症狀（headache_associated） | tristate | 發燒、頸部僵硬、視力改變、嘔吐 |
+| 相關病史與用藥（headache_history） | tristate | 抗凝血劑、近期頭部外傷、懷孕或產後 |
+| 理學檢查（headache_exam） | tristate | 意識改變、腦膜刺激徵、局部神經缺損 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 雷擊樣頭痛、發燒合併頸部僵硬、新發神經缺損
+
+**主要鑑別：** Migraine；Tension-type headache；Sinusitis
+
+**不可遺漏：** Subarachnoid hemorrhage；Bacterial meningitis；Cerebral venous thrombosis；Intracranial mass lesion
+
+**建議檢驗分組：** blood_cbc1、blood_inflam、blood_coag
+
+**建議影像：** 依情況頭部電腦斷層或腦部磁振造影
+
+**模型提示：** 釐清達到最劇烈的時間；腦膜刺激徵未出現不排除中樞神經感染。
+
+## 單側肢體無力（focal_weakness）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（focal_weakness_course） | multi | 突然發作、逐漸惡化、短暫後改善、持續 |
+| 表現與情境（focal_weakness_pattern） | multi | 左側、右側、上肢、下肢、臉部 |
+| 伴隨症狀（focal_weakness_associated） | tristate | 口齒不清、視野改變、感覺異常、頭痛 |
+| 相關病史與用藥（focal_weakness_history） | tristate | 抗凝血劑、近期外傷、近期手術 |
+| 理學檢查（focal_weakness_exam） | tristate | 顏面不對稱、單側肌力下降、失語、注視偏斜 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 突發局部神經缺損、氣道受威脅、意識惡化
+
+**主要鑑別：** Peripheral nerve injury；Migraine with aura；Postictal paralysis
+
+**不可遺漏：** Acute ischemic stroke；Intracranial hemorrhage；Hypoglycemia；Spinal cord compression
+
+**建議檢驗分組：** blood_cbc1、blood_liver、blood_lyte1、blood_coag
+
+**建議影像：** 緊急頭部電腦斷層、依情況腦血管攝影
+
+**模型提示：** 記錄最後正常時間及血糖；症狀改善仍需考慮短暫性腦缺血。
+
+## 抽搐（seizure）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（seizure_course） | multi | 首次發作、反覆發作、持續發作 |
+| 表現與情境（seizure_pattern） | multi | 全身性動作、局部動作、發作後嗜睡 |
+| 伴隨症狀（seizure_associated） | tristate | 發燒、頭部外傷、頭痛、舌咬傷 |
+| 相關病史與用藥（seizure_history） | tristate | 抗癲癇藥漏服、近期戒酒、新增藥物 |
+| 理學檢查（seizure_exam） | tristate | 意識改變、局部神經缺損、腦膜刺激徵 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 持續抽搐、呼吸受損、反覆發作未恢復意識
+
+**主要鑑別：** Epileptic seizure；Medication withdrawal；Psychogenic nonepileptic seizure
+
+**不可遺漏：** Status epilepticus；Hypoglycemia；Intracranial hemorrhage；Bacterial meningitis
+
+**建議檢驗分組：** blood_cbc1、blood_liver、blood_renal、blood_lyte1、blood_lyte2、blood_gas
+
+**建議影像：** 依情況頭部電腦斷層
+
+**模型提示：** 確認目擊過程、持續時間、恢復狀態及血糖；首次發作應找誘因。
+
+## 心悸（palpitation）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（palpitation_course） | multi | 突發起止、漸進、持續、反覆 |
+| 表現與情境（palpitation_pattern） | multi | 規則心跳感、不規則心跳感、運動相關 |
+| 伴隨症狀（palpitation_associated） | tristate | 胸痛、呼吸喘、暈厥、發燒 |
+| 相關病史與用藥（palpitation_history） | tristate | 刺激性物質使用、近期藥物調整、家族猝死 |
+| 理學檢查（palpitation_exam） | tristate | 心律不規則、低灌流徵象、心雜音 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 暈厥、持續胸痛、低血壓
+
+**主要鑑別：** Sinus tachycardia；Atrial fibrillation；Supraventricular tachycardia；Hyperthyroidism
+
+**不可遺漏：** Ventricular tachycardia；Acute coronary syndrome；Pulmonary embolism
+
+**建議檢驗分組：** blood_cbc1、blood_lyte1、blood_lyte2、blood_cardiac、blood_other
+
+**建議影像：** 依情況心臟超音波
+
+**模型提示：** 紀錄發作期間心電圖及血流動力狀態；間歇發作時正常心電圖不能排除心律不整。
+
+## 咳嗽咳血（cough_hemoptysis）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（cough_hemoptysis_course） | multi | 急性、持續、反覆、痰中帶血 |
+| 表現與情境（cough_hemoptysis_pattern） | multi | 乾咳、濃痰、鮮血、血塊 |
+| 伴隨症狀（cough_hemoptysis_associated） | tristate | 發燒、呼吸喘、胸痛、體重減輕 |
+| 相關病史與用藥（cough_hemoptysis_history） | tristate | 抗凝血劑、結核接觸、近期住院 |
+| 理學檢查（cough_hemoptysis_exam） | tristate | 呼吸窘迫、局部呼吸音異常、低灌流徵象 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 大量咳血、呼吸道受威脅、低氧或休克
+
+**主要鑑別：** Acute bronchitis；Pneumonia；Bronchiectasis；Lung cancer
+
+**不可遺漏：** Massive pulmonary hemorrhage；Pulmonary embolism；Tuberculosis
+
+**建議檢驗分組：** blood_cbc1、blood_inflam、blood_coag、blood_gas
+
+**建議影像：** 胸部X光、依情況胸部電腦斷層
+
+**模型提示：** 區分咳血、吐血與鼻咽出血；確認量及氣道風險，依風險評估傳染性。
+
+## 下肢水腫（leg_edema）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（leg_edema_course） | multi | 單側、雙側、突然發生、逐漸出現 |
+| 表現與情境（leg_edema_pattern） | multi | 凹陷性、疼痛性、反覆發作 |
+| 伴隨症狀（leg_edema_associated） | tristate | 呼吸喘、平躺喘、發燒、局部疼痛 |
+| 相關病史與用藥（leg_edema_history） | tristate | 近期手術或長途旅行、新增藥物、荷爾蒙使用 |
+| 理學檢查（leg_edema_exam） | tristate | 單側腫脹、局部紅熱、頸靜脈怒張、肺部濕囉音 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 呼吸窘迫、低血壓、單側急性腫痛
+
+**主要鑑別：** Heart failure；Chronic venous insufficiency；Medication-associated edema；Hypoalbuminemia
+
+**不可遺漏：** Deep venous thrombosis；Pulmonary embolism；Necrotizing soft tissue infection
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_liver、blood_lyte1、urine
+
+**建議影像：** 依情況下肢靜脈超音波、心臟超音波
+
+**模型提示：** 單側與雙側及時間軸有助辨別局部與全身原因，注意血栓及感染。
+
+## 噁心嘔吐（nausea_vomiting）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（nausea_vomiting_course） | multi | 急性、反覆、持續 |
+| 表現與情境（nausea_vomiting_pattern） | multi | 食物、膽汁樣、咖啡色、鮮血 |
+| 伴隨症狀（nausea_vomiting_associated） | tristate | 腹痛、腹脹、腹瀉、頭痛 |
+| 相關病史與用藥（nausea_vomiting_history） | tristate | 近期腹部手術、新增藥物、懷孕可能 |
+| 理學檢查（nausea_vomiting_exam） | tristate | 脫水徵象、腹部壓痛、腹膜刺激徵 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 吐血、休克、腹膜刺激徵、意識改變
+
+**主要鑑別：** Gastroenteritis；Medication adverse effect；Gastroparesis
+
+**不可遺漏：** Bowel obstruction；Diabetic ketoacidosis；Intracranial hemorrhage；Ectopic pregnancy
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_liver、blood_lyte1、blood_bil2、blood_gas
+
+**建議影像：** 依情況腹部電腦斷層
+
+**模型提示：** 記錄量與性質、最後排便排氣及懷孕可能；無腹痛不能完全排除危急病因。
+
+## 腹瀉（diarrhea）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（diarrhea_course） | multi | 急性、持續、反覆、夜間發作 |
+| 表現與情境（diarrhea_pattern） | multi | 水樣、血便、黏液便 |
+| 伴隨症狀（diarrhea_associated） | tristate | 發燒、腹痛、嘔吐、體重減輕 |
+| 相關病史與用藥（diarrhea_history） | tristate | 近期抗生素、近期住院、近期旅行 |
+| 理學檢查（diarrhea_exam） | tristate | 脫水徵象、腹部壓痛、腹膜刺激徵 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 休克、嚴重脫水、血便合併劇痛
+
+**主要鑑別：** Acute infectious diarrhea；Medication-associated diarrhea；Inflammatory bowel disease
+
+**不可遺漏：** Clostridioides difficile infection；Ischemic colitis；Toxic megacolon
+
+**建議檢驗分組：** blood_cbc1、blood_renal、blood_lyte1、blood_gas
+
+**建議影像：** 依情況腹部電腦斷層
+
+**模型提示：** 確認次數、水分流失、血便及抗生素暴露；糞便檢驗依情況選擇。
+
+## 黃疸（jaundice）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（jaundice_course） | multi | 急性、漸進、反覆 |
+| 表現與情境（jaundice_pattern） | multi | 尿色變深、糞便顏色變淡、皮膚搔癢 |
+| 伴隨症狀（jaundice_associated） | tristate | 發燒、右上腹痛、體重減輕 |
+| 相關病史與用藥（jaundice_history） | tristate | 新增藥物、近期手術、近期輸血 |
+| 理學檢查（jaundice_exam） | tristate | 鞏膜黃染、右上腹壓痛、意識改變 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 發燒合併腹痛與黃疸、低血壓、意識改變
+
+**主要鑑別：** Choledocholithiasis；Viral hepatitis；Drug-induced liver injury；Pancreatic cancer
+
+**不可遺漏：** Acute cholangitis；Acute liver failure；Hemolysis
+
+**建議檢驗分組：** blood_cbc1、blood_liver、blood_bil1、blood_coag、blood_renal
+
+**建議影像：** 肝膽超音波、依情況腹部電腦斷層
+
+**模型提示：** 依膽紅素型態及肝膽酵素區分肝細胞與膽汁鬱積表現，注意急性膽管炎。
+
+## 排尿症狀（urinary_symptoms）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（urinary_symptoms_course） | multi | 頻尿、解尿疼痛、血尿、尿量減少、排尿困難 |
+| 表現與情境（urinary_symptoms_pattern） | multi | 急性、反覆、逐漸惡化 |
+| 伴隨症狀（urinary_symptoms_associated） | tristate | 發燒、側腹痛、下腹痛、嘔吐 |
+| 相關病史與用藥（urinary_symptoms_history） | tristate | 近期導尿、近期泌尿道處置、腎毒性藥物 |
+| 理學檢查（urinary_symptoms_exam） | tristate | 肋脊角敲痛、下腹膨隆、低灌流徵象 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 無尿、敗血症徵象、血塊阻塞或尿滯留
+
+**主要鑑別：** Urinary tract infection；Urinary tract stone；Benign prostatic obstruction
+
+**不可遺漏：** Obstructive uropathy；Pyelonephritis with obstruction；Bladder cancer
+
+**建議檢驗分組：** urine、blood_cbc1、blood_renal、blood_lyte1
+
+**建議影像：** 腎臟及膀胱超音波、依情況電腦斷層
+
+**模型提示：** 區分尿量減少、滯留與血尿；感染合併阻塞可能需要立即處理。
+
+## 背腰痛（back_flank_pain）
+
+| 區段 | 類型 | 選項 |
+|---|---|---|
+| 發作與病程（back_flank_pain_course） | multi | 突發、漸進、持續、間歇 |
+| 表現與情境（back_flank_pain_pattern） | multi | 背部、單側腰部、放射至鼠蹊 |
+| 伴隨症狀（back_flank_pain_associated） | tristate | 發燒、血尿、排尿困難、肢體無力 |
+| 相關病史與用藥（back_flank_pain_history） | tristate | 近期外傷、靜脈藥物使用、近期脊椎處置 |
+| 理學檢查（back_flank_pain_exam） | tristate | 肋脊角敲痛、脊椎中線壓痛、局部神經缺損 |
+
+**自由輸入：** 時間、程度及補充
+
+**危險徵象：** 尿滯留合併神經缺損、休克、發燒合併神經缺損
+
+**主要鑑別：** Musculoskeletal back pain；Urinary tract stone；Pyelonephritis
+
+**不可遺漏：** Abdominal aortic aneurysm；Spinal epidural abscess；Cauda equina syndrome；Obstructed infected urinary tract
+
+**建議檢驗分組：** urine、blood_cbc1、blood_inflam、blood_renal
+
+**建議影像：** 依情況腎臟超音波或脊椎磁振造影
+
+**模型提示：** 區分腎絞痛及脊椎危險徵象，詢問會陰感覺與膀胱功能。
 
 ## 待醫師決定
 
