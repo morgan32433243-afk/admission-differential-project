@@ -67,7 +67,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller.case.set_measurements({'age':'55', 'spo2':'97'})
         self.assertIn('女性', basics.heading())
         self.assertIn('年齡：55 歲｜性別：女性', basics.heading())
-        self.assertEqual([c.row for c in basics.children if isinstance(c, discord.ui.Button)], [0])
+        self.assertEqual([c.row for c in basics.children if isinstance(c, discord.ui.Button)], [2])
         summary = controller.case.summary()
         self.assertLess(summary.index('年齡：55 歲'), summary.index('性別（病史記錄）：女性'))
         self.assertIn('性別：女性', basics.heading())
@@ -280,6 +280,40 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         await flu.callback(interaction); await flu.callback(interaction)
         self.assertIn('快篩：未知／未驗', controller.case.summary())
         panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
+    async def test_age_two_level_select(self):
+        controller, panels = make_overview(12)
+        basics = BasicsPanel(controller)
+        class Response:
+            async def edit_message(self, **kw): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        decade, exact = basics.age_selects
+        self.assertEqual(len(decade.options), 11)
+        self.assertTrue(exact.disabled)
+        self.assertLessEqual(len(basics.children), 25)
+        self.assertEqual(sorted(c.row for c in basics.children), [0, 1, 2, 3])
+        decade._values = ['7']
+        await decade.callback(interaction)
+        decade, exact = basics.age_selects
+        self.assertFalse(exact.disabled)
+        self.assertEqual([o.value for o in exact.options][:2], ['70', '71'])
+        self.assertEqual(len(exact.options), 10)
+        exact._values = ['78']
+        await exact.callback(interaction)
+        self.assertEqual(controller.case.measurements['age']['value'], 78)
+        self.assertIn('年齡：78 歲', basics.heading())
+        decade, exact = basics.age_selects
+        self.assertEqual([o.value for o in decade.options if o.default], ['7'])
+        self.assertEqual([o.value for o in exact.options if o.default], ['78'])
+        decade._values = ['10']
+        await decade.callback(interaction)
+        self.assertEqual(len(basics.age_selects[1].options), 21)
+        # 手動輸入後重畫，區間跟著年齡
+        controller.case.set_measurements({'age': '45'})
+        basics.decade = None; basics.rebuild()
+        self.assertEqual([o.value for o in basics.age_selects[0].options if o.default], ['4'])
+        basics.stop(); controller.stop()
         for p in panels: p.stop()
 
 if __name__ == '__main__': unittest.main()

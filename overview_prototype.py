@@ -18,20 +18,65 @@ def case_overview(case):
     result = '\n'.join(lines)
     return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'
 
+AGE_DECADES = [(lo, lo + 9, f'{lo}–{lo + 9} 歲') for lo in range(0, 100, 10)] + [(100, 120, '100 歲以上')]
+
 class BasicsPanel(discord.ui.View):
+    """年齡：兩層下拉（區間 → 歲數），保留手動輸入；接著選性別。"""
     def __init__(self, controller):
         super().__init__(timeout=1800)
         self.controller = controller
         self.message = None
-        select = discord.ui.Select(placeholder='選擇性別（病史記錄）', options=[
-            discord.SelectOption(label=value, value=value) for value in ('男性', '女性')
-        ], row=1)
+        self.decade = None
+        self.age_selects = []
+        self.sex_select = discord.ui.Select(placeholder='選擇性別（病史記錄）', row=3, options=[
+            discord.SelectOption(label=value, value=value) for value in ('男性', '女性')])
         async def choose_sex(interaction):
-            self.controller.case.set_sex(select.values[0])
+            self.controller.case.set_sex(self.sex_select.values[0])
+            self.rebuild()
             await interaction.response.edit_message(content=self.heading(), view=self)
             await self.controller.after_case_change(interaction)
-        select.callback = choose_sex
-        self.add_item(select)
+        self.sex_select.callback = choose_sex
+        self.add_item(self.sex_select)
+        self.rebuild()
+
+    def current_age(self):
+        record = self.controller.case.measurements.get('age')
+        return int(record['value']) if record and float(record['value']).is_integer() else None
+
+    def rebuild(self):
+        for item in self.age_selects:
+            self.remove_item(item)
+        self.age_selects = []
+        age = self.current_age()
+        if self.decade is None and age is not None:
+            self.decade = next((i for i, (lo, hi, _) in enumerate(AGE_DECADES) if lo <= age <= hi), None)
+        decade = discord.ui.Select(placeholder='① 選年齡區間', row=0, options=[
+            discord.SelectOption(label=label, value=str(i), default=i == self.decade)
+            for i, (_, _, label) in enumerate(AGE_DECADES)])
+        async def choose_decade(interaction):
+            self.decade = int(decade.values[0])
+            self.rebuild()
+            await interaction.response.edit_message(content=self.heading(), view=self)
+        decade.callback = choose_decade
+        if self.decade is None:
+            exact = discord.ui.Select(placeholder='② 先選區間，再選歲數', row=1, disabled=True,
+                                      options=[discord.SelectOption(label='請先選區間', value='none')])
+        else:
+            lo, hi, _ = AGE_DECADES[self.decade]
+            exact = discord.ui.Select(placeholder='② 選歲數', row=1, options=[
+                discord.SelectOption(label=f'{n} 歲', value=str(n), default=n == age) for n in range(lo, hi + 1)])
+            async def choose_age(interaction):
+                self.controller.case.set_measurements({'age': exact.values[0]})
+                self.rebuild()
+                await interaction.response.edit_message(content=self.heading(), view=self)
+                await self.controller.after_case_change(interaction)
+            exact.callback = choose_age
+        for item in (decade, exact):
+            self.age_selects.append(item)
+            self.add_item(item)
+        sex = self.controller.case.demographics.get('sex')
+        for option in self.sex_select.options:
+            option.default = option.value == sex
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.controller.owner:
@@ -46,14 +91,16 @@ class BasicsPanel(discord.ui.View):
             return f"{record['value']:g} {record['unit']}" if record else '未填'
         return ('【基本資料與主訴｜虛構案例】\n主訴：腹痛\n'
                 f"年齡：{show('age')}｜性別：{case.demographics.get('sex', '未選')}\n"
-                '先輸入年齡，再選擇性別；空白為未知。')
+                '先選年齡區間再選歲數（或手動輸入），再選性別；空白為未知。')
 
     async def refresh_message(self, interaction):
+        self.decade = None
+        self.rebuild()
         if self.message:
             await self.message.edit(content=self.heading(), view=self)
         await self.controller.after_case_change(interaction)
 
-    @discord.ui.button(label='輸入年齡', style=discord.ButtonStyle.primary, row=0)
+    @discord.ui.button(label='手動輸入年齡', style=discord.ButtonStyle.secondary, row=2)
     async def age(self, interaction, button):
         await interaction.response.send_modal(MeasureModal(self.controller, 'age', self.refresh_message))
 
