@@ -2,7 +2,7 @@
 import discord
 from intake import SECTIONS
 from discord_prototype import IntakeView, MeasureModal
-from intake import MEASURES
+from intake import MEASURES, DEFAULT_NONE
 import asyncio
 
 TRISTATE = {'associated', 'history', 'exam'}
@@ -12,7 +12,8 @@ def case_overview(case):
     """Compact, bounded display; the full review remains available separately."""
     full = case.summary().splitlines()
     lines = ['【目前個案｜虛構案例】']
-    lines.extend(line for line in full if '未知／未' not in line and line != '未填項目為未知，不能視為陰性。')
+    lines.extend(line for line in full if '未知／未' not in line and not line.endswith('：未勾選')
+                 and line != '未填項目為未知，不能視為陰性。')
     lines.append('未列項目為未知；完整內容請點「查看摘要」。修改資料後須重新查看摘要。')
     result = '\n'.join(lines)
     return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'
@@ -120,6 +121,8 @@ class Panel(discord.ui.View):
         return True
 
     def heading(self):
+        if self.key.startswith('pmh_'):
+            return f'【{self.title}】點選＝有，再點取消；細節寫在「其他疾病／癌症細節」'
         if self.key in TRISTATE:
             return f'【{self.title}】點選切換：未知 → 有 → 無 → 未知'
         return f'【{self.title}】點選選取或取消；未選為未知'
@@ -177,6 +180,64 @@ class NotesPanel(discord.ui.View):
             return False
         return True
 
+class DefaultNoneModal(discord.ui.Modal):
+    def __init__(self, panel, key):
+        super().__init__(title=DEFAULT_NONE[key] + '｜虛構案例', timeout=600)
+        self.panel, self.key = panel, key
+        self.detail = discord.ui.TextInput(label=DEFAULT_NONE[key] + '內容（必填）', style=discord.TextStyle.paragraph,
+                                           required=True, max_length=500)
+        self.add_item(self.detail)
+
+    async def on_submit(self, interaction):
+        text = str(self.detail).strip()
+        if not text:
+            await interaction.response.send_message('內容空白，維持「無」。', ephemeral=True)
+            return
+        self.panel.controller.case.set_values({self.key: text})
+        self.panel.refresh()
+        await interaction.response.edit_message(content=self.panel.heading(), view=self.panel)
+        await self.panel.controller.after_case_change(interaction)
+
+class DefaultNonePanel(discord.ui.View):
+    """手術、用藥、過敏預設為無；點選輸入內容改為有，再點回到無。"""
+    def __init__(self, controller):
+        super().__init__(timeout=1800)
+        self.controller = controller
+        self.buttons = {}
+        for key in DEFAULT_NONE:
+            button = discord.ui.Button(style=discord.ButtonStyle.secondary)
+            async def toggle(interaction, key=key):
+                case = self.controller.case
+                if case.values.get(key):
+                    case.set_values({key: ''})
+                    self.refresh()
+                    await interaction.response.edit_message(content=self.heading(), view=self)
+                    await self.controller.after_case_change(interaction)
+                else:
+                    await interaction.response.send_modal(DefaultNoneModal(self, key))
+            button.callback = toggle
+            self.buttons[key] = button
+            self.add_item(button)
+        self.refresh()
+
+    def refresh(self):
+        for key, button in self.buttons.items():
+            has = bool(self.controller.case.values.get(key))
+            button.label = ('有｜' if has else '無｜') + DEFAULT_NONE[key]
+            button.style = discord.ButtonStyle.success if has else discord.ButtonStyle.secondary
+
+    def heading(self):
+        case = self.controller.case
+        lines = ['【手術／用藥／過敏】預設為無；點選輸入內容改為有，再點一次改回無。']
+        lines += [f"{label}：{case.values.get(key) or '無'}" for key, label in DEFAULT_NONE.items()]
+        return '\n'.join(lines)
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.controller.owner:
+            await interaction.response.send_message('此評估只開放建立者操作。', ephemeral=True)
+            return False
+        return True
+
 class MeasurePanel(discord.ui.View):
     def __init__(self, controller, groups):
         super().__init__(timeout=1800)
@@ -206,7 +267,9 @@ async def send_overview(channel, owner):
         if panel.key == 'location':
             await notes('Present illness 補充', [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('other', '其他補充及明確陰性')])
         elif panel.key == 'history':
-            await notes('疾病史', [('disease_history', '疾病、手術、用藥與過敏')])
+            await notes('其他疾病／癌症細節', [('disease_history', '其他疾病、癌症種類／分期／治療')])
+            default_none = DefaultNonePanel(controller)
+            await channel.send(default_none.heading(), view=default_none)
         elif panel.key == 'exam':
             await notes('個人病史', [('personal_history', '個人病史及生活習慣')])
             await notes('TOCC', [('tocc', '旅遊、職業、接觸與群聚')])

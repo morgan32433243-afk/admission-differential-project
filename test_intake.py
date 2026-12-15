@@ -47,5 +47,28 @@ class IntakeTest(unittest.TestCase):
         case.set_measurements({'bun':''}, '')
         self.assertNotIn('BUN：', case.summary())
 
+    def test_pmh_clickable_and_surgery_meds_allergy_default_none(self):
+        case = Intake()
+        text = case.summary()
+        for line in ('手術史：無', '用藥：無', '過敏：無', '疾病史｜慢性病：未勾選'):
+            self.assertIn(line, text)
+        case.set_selection('pmh_chronic', ['高血壓', '糖尿病'])
+        case.set_selection('pmh_cancer', ['肝癌'])
+        case.set_values({'allergy': 'penicillin 起疹', 'disease_history': 'HCC s/p TACE'})
+        text = case.summary()
+        self.assertIn('疾病史｜慢性病：高血壓、糖尿病', text)
+        self.assertIn('疾病史｜癌症：肝癌', text)
+        self.assertIn('過敏：penicillin 起疹', text)
+        self.assertIn('其他疾病／癌症細節：HCC s/p TACE', text)
+        case.set_values({'allergy': ''})
+        self.assertIn('過敏：無', case.summary())
+        with self.assertRaises(ValueError):
+            case.set_selection('pmh_chronic', ['不存在'])
+
+    def test_abdominal_surgery_overrides_default_no_surgery(self):
+        case = Intake()
+        case.set_selection('history', ['腹部手術'])
+        self.assertIn('手術史：有腹部手術（細節未填）', case.summary())
+
 if __name__ == "__main__":
     unittest.main()

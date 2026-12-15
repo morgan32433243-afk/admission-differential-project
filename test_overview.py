@@ -71,4 +71,31 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller.stop()
         for p in panels: p.stop()
 
+    async def test_default_none_panel_toggles(self):
+        from overview_prototype import DefaultNonePanel, DefaultNoneModal
+        controller, panels = make_overview(12)
+        panel = DefaultNonePanel(controller)
+        self.assertIn('過敏：無', panel.heading())
+        self.assertTrue(all(b.label.startswith('無｜') for b in panel.buttons.values()))
+        opened = []
+        class Response:
+            async def send_modal(self, modal): opened.append(modal)
+            async def edit_message(self, **kwargs): pass
+        interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
+        await panel.buttons['allergy'].callback(interaction)
+        self.assertIsInstance(opened[0], DefaultNoneModal)
+        controller.case.set_values({'allergy': 'NSAID'})
+        panel.refresh()
+        self.assertEqual(panel.buttons['allergy'].label, '有｜過敏')
+        await panel.buttons['allergy'].callback(interaction)
+        self.assertEqual(panel.buttons['allergy'].label, '無｜過敏')
+        self.assertIn('過敏：無', controller.case.summary())
+        # 疾病按鈕為單純點選（非三態）
+        chronic = next(p for p in panels if p.key == 'pmh_chronic')
+        await next(b for b in chronic.children if b.option == '糖尿病').callback(interaction)
+        self.assertEqual(controller.case.selections['pmh_chronic'], ['糖尿病'])
+        self.assertIn('疾病史｜慢性病：糖尿病', case_overview(controller.case))
+        panel.stop(); controller.stop()
+        for p in panels: p.stop()
+
 if __name__ == '__main__': unittest.main()

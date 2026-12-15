@@ -12,6 +12,9 @@ SECTIONS = [
     ("relieving", "R｜緩解因素", ["休息緩解", "排便緩解", "姿勢改變緩解", "藥物緩解", "其他"]),
     ("radiation", "補充｜疼痛放射", ["背部", "右肩", "鼠蹊部", "無放射", "其他"]),
     ("associated", "A｜伴隨症狀", ["發燒", "噁心", "嘔吐", "腹瀉", "便秘", "血便", "黑便", "黃疸", "排尿症狀", "其他"]),
+    ("pmh_chronic", "疾病史｜慢性病", ["高血壓", "糖尿病", "高血脂", "冠心病", "心衰竭", "心房顫動", "中風", "慢性腎病", "透析", "肝硬化",
+                                      "B型肝炎", "C型肝炎", "COPD", "氣喘", "失智", "帕金森氏症", "痛風", "甲狀腺疾病", "攝護腺肥大", "骨質疏鬆"]),
+    ("pmh_cancer", "疾病史｜癌症", ["肝癌", "大腸直腸癌", "肺癌", "乳癌", "胃癌", "胰臟癌", "攝護腺癌", "頭頸癌", "血液腫瘤", "其他癌症"]),
     ("history", "相關病史", ["腹部手術", "膽結石", "肝膽疾病", "腸胃疾病", "其他"]),
     ("exam", "理學檢查", ["腹部壓痛", "反彈痛", "腹部僵硬", "其他"]),
     ("associated_no", "明確否認：伴隨症狀", ["發燒", "噁心", "嘔吐", "腹瀉", "便秘", "血便", "黑便", "黃疸", "排尿症狀"]),
@@ -26,6 +29,9 @@ MEASURES = {
     'sodium':('Na','mmol/L'), 'potassium':('K','mmol/L'), 'ast':('AST','U/L'), 'alt':('ALT','U/L'),
     'bilirubin':('總 bilirubin','mg/dL'), 'lipase':('Lipase','U/L'), 'crp':('CRP','mg/dL'),
 }
+
+# 預設為「無」；使用者點選後輸入內容才改為「有」。
+DEFAULT_NONE = {'surgery': '手術史', 'medication': '用藥', 'allergy': '過敏'}
 
 @dataclass
 class Intake:
@@ -71,7 +77,7 @@ class Intake:
         self.measurements.update(clean)
 
     def set_values(self, values):
-        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "personal_history", "tocc", "exam_notes", "imaging"}
+        allowed = {"pain", "duration", "vitals", "labs", "other", "disease_history", "surgery", "medication", "allergy", "personal_history", "tocc", "exam_notes", "imaging"}
         if not set(values).issubset(allowed):
             raise ValueError("無效欄位")
         pain = values.get("pain", "").strip()
@@ -110,8 +116,17 @@ class Intake:
         value('duration', '發作時間／病程')
         value('other', '其他補充及明確陰性')
         lines.append('【疾病史】')
+        for key in ('pmh_chronic', 'pmh_cancer'):
+            _, title, _ = next(s for s in SECTIONS if s[0] == key)
+            chosen = self.selections.get(key, [])
+            lines.append(f"{title}：{'、'.join(chosen) if chosen else '未勾選'}")
+        value('disease_history', '其他疾病／癌症細節')
         section('history')
-        value('disease_history', '疾病、手術、用藥、過敏補充')
+        for key, label in DEFAULT_NONE.items():
+            detail = self.values.get(key)
+            if not detail and key == 'surgery' and '腹部手術' in self.selections.get('history', []):
+                detail = '有腹部手術（細節未填）'
+            lines.append(f"{label}：{detail or '無'}")
         lines.append('【個人病史】')
         value('personal_history', '個人病史')
         lines.append('【TOCC】')
