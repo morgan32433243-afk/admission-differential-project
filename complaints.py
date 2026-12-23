@@ -198,6 +198,47 @@ def validate(complaints=None):
         if any(k not in data for k in m['related_complaints']): err('unknown related complaint')
     return errors
 
+# 審閱補充：提示是待確認問題，不是病人資料或完整排除清單。
+REVIEW_PROMPTS = {
+    'abdominal_pain': '起始與最劇烈時間、排便排氣、懷孕可能及婦科症狀；無典型壓痛仍不能排除嚴重病因。',
+    'dyspnea': '平時與目前氧氣支持、惡化速度；考慮上呼吸道阻塞及過敏反應。',
+    'fever': '免疫抑制、中性球低下、近期化療及感染源；沒有發燒仍可能有嚴重感染。',
+    'chest_pain': '起始與持續時間、心血管病史、心電圖；壓痛或不典型症狀不能排除急性冠心症。',
+    'altered_consciousness': '現場血糖、基線、最後正常時間、氧合通氣及藥物暴露；可能有多重病因。',
+    'gi_bleeding': '肝硬化或靜脈曲張史、出血量與持續性、血型及交叉試驗；初始生命徵象可正常。',
+    'syncope': '目擊經過、姿勢、運動中或仰臥發作、心臟病史與心電圖；前驅症狀不排除心因性原因。',
+    'weakness': '區分疲倦、客觀肌力下降與局部缺損；記錄進展、吞嚥及呼吸肌功能、基線。',
+    'dizziness': '持續時間、目前症狀、步態及聽力；沒有局部無力不排除後循環中風；眼球運動檢查須適當情境及受訓者。',
+    'headache': '起病至最劇烈時間、新型態、免疫抑制或癌症、妊娠產後與血壓。',
+    'focal_weakness': '最後正常時間、現場血糖、症狀改善時間；症狀改善仍需考慮中風或TIA。',
+    'seizure': '每次持續時間、間隔是否恢復、目擊經過、妊娠產後及血糖。',
+    'palpitation': '發作時心率或心電圖、心臟病、家族猝死與暈厥；非發作時心電圖正常不排除間歇心律不整。',
+    'cough_hemoptysis': '區分咳嗽及咳血；記錄出血量、反覆情況、氣道、抗凝藥及鼻咽或消化道來源。',
+    'leg_edema': '左右差異、起始速度、疼痛及局部感染；依情境評估血栓、全身與藥物原因。',
+    'nausea_vomiting': '排便排氣、攝取與尿量、懷孕可能、糖尿病及SGLT2抑制劑；血糖不高仍可能DKA。',
+    'diarrhea': '次數、病程、水分流失、食物或接觸史、免疫抑制及抗生素；糞便檢驗依情境選擇。',
+    'jaundice': '既往肝病、酒精及藥物、凝血與意識變化；注意急性肝衰竭及膽道感染。',
+    'urinary_symptoms': '區分尿少、無尿與尿滯留；記錄發燒、單腎及阻塞風險，注意感染合併阻塞。',
+    'back_flank_pain': '雙側神經症狀、會陰感覺及膀胱和腸道功能；注意脊椎與血管危險徵象。',
+    'abdominal_distension': '肝硬化腹水非計畫性住院應評估診斷性腹水穿刺；SBP可無典型感染症狀。',
+    'dysphagia': '起病時間、吞口水與氣道、固體液體先後變化；注意食物嵌塞或突發神經症狀。',
+    'weight_loss': '原始與目前體重、時間、是否非預期；評估營養、吞嚥、精神及社會因素。',
+    'anemia_bleeding_tendency': '基線及下降速度、活動性出血、血小板和溶血；鐵學與溶血檢驗另行記錄。',
+    'skin_rash': '起疹與新藥時間、皮膚疼痛、黏膜及全身症狀；嚴重藥物反應不必等黏膜受累與剝落同時出現。',
+    'joint_pain': '急性單關節腫痛、人工關節與關節液檢查；無發燒不能排除感染性關節炎。',
+    'fall_elderly': '跌倒前症狀、頭部撞擊、抗凝藥、負重與基線功能；無目擊不可預設機械性跌倒。',
+    'hyperglycemia': 'SGLT2抑制劑、胰島素、酮體、酸鹼及滲透壓；血糖不高仍可能DKA。',
+    'hyponatremia': '前次鈉值及時間、血糖、血清與尿滲透壓、尿鈉、藥物、症狀及變化速度。',
+    'hyperkalemia': '鉀值及時間、腎功能、透析、藥物、心電圖；正常心電圖不排除危險高血鉀。',
+    'acute_kidney_injury': '基線肌酸酐及時間、尿量趨勢、容量、藥物與尿檢；注意阻塞合併感染、高鉀及肺水腫。',
+}
+for _key, _prompt in REVIEW_PROMPTS.items():
+    COMPLAINTS[_key]['review_prompt'] = _prompt
+    COMPLAINTS[_key]['free_text'].append((_key + '_review', '重要細節及檢查時間／前值'))
+COMPLAINTS['joint_pain']['red_flags'].append('急性單關節腫痛，即使無發燒')
+COMPLAINTS['skin_rash']['red_flags'].append('皮膚疼痛、黏膜受累或剝落，疑嚴重藥物反應')
+COMPLAINTS['abdominal_distension']['model_hint'] = '區分腹水、腸道脹氣及阻塞；肝硬化腹水非計畫性住院應評估診斷性腹水穿刺，即使無典型感染症狀。'
+
 # ---- 介面整合（Claude Code 2026-12-15）----
 # 本工具沒有欄位的檢查：只作提醒，摘要中標示「未設欄位、結果未知」，不可視為已納入或正常。
 UNCOVERED_TESTS = {
@@ -239,7 +280,7 @@ def find_section(section_key):
 def notes_fields(key):
     """補充說明表單欄位（≤5）。腹痛沿用舊欄位 pain／duration；所有主訴共用 other。"""
     if key == 'abdominal_pain':
-        fields = [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程')]
+        fields = [('pain', '疼痛分數 0–10'), ('duration', '發作時間及病程'), ('abdominal_pain_review', '重要細節及檢查時間／前值')]
     else:
         fields = list(COMPLAINTS[key]['free_text'])
     return fields + [('other', '其他補充及明確陰性（各主訴共用）')]
@@ -252,11 +293,13 @@ def model_context(keys):
     if not keys:
         return ''
     lines = ['\n\nCHIEF-COMPLAINT CHECKLIST (unvalidated draft reminders written in advance, NOT patient findings; '
-             'use only to avoid omissions, never as evidence for or against a diagnosis):']
+             'use only to avoid omissions, never as evidence for or against a diagnosis. Lists are not exhaustive; '
+             'tests depend on clinical context. A combined negative means each item was explicitly confirmed absent):']
     for key in keys:
         m = COMPLAINTS[key]
         lines.append(f"- {m['label']}: commonly considered {'; '.join(m['differentials']['main'])}. "
                      f"Must-not-miss candidates: {'; '.join(m['differentials']['must_not_miss'])}. Note: {m['model_hint']}")
+        lines.append('  Additional review questions (not patient findings): ' + m['review_prompt'])
         if key in UNCOVERED_TESTS:
             lines.append(f"  Not captured by this form (result unknown unless written in notes): {'、'.join(UNCOVERED_TESTS[key])}")
     return '\n'.join(lines)

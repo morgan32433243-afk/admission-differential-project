@@ -61,7 +61,7 @@ class IntakeTest(unittest.TestCase):
         case = Intake()
         text = case.summary()
         for line in ('手術史：無', '用藥：無', '過敏：無'):
-            self.assertIn(line, text)
+            self.assertNotIn(line, text)
         case.set_selection('pmh_chronic', ['高血壓', '糖尿病'])
         case.set_selection('pmh_cancer', ['肝癌'])
         case.set_values({'allergy': 'penicillin 起疹', 'disease_history': 'HCC s/p TACE'})
@@ -71,7 +71,7 @@ class IntakeTest(unittest.TestCase):
         self.assertIn('過敏：penicillin 起疹', text)
         self.assertIn('其他疾病／癌症細節：HCC s/p TACE', text)
         case.set_values({'allergy': ''})
-        self.assertIn('過敏：無', case.summary())
+        self.assertNotIn('過敏：無', case.summary())
         with self.assertRaises(ValueError):
             case.set_selection('pmh_chronic', ['不存在'])
 
@@ -82,7 +82,7 @@ class IntakeTest(unittest.TestCase):
 
     def test_social_history_abc_substance(self):
         case = Intake()
-        for line in ('Alcohol: denied', 'Betel nut: denied', 'Cigarette: denied', 'Substance use: denied'):
+        for line in ('Alcohol: 未知／未詢問', 'Betel nut: 未知／未詢問', 'Cigarette: 未知／未詢問', 'Substance use: 未知／未詢問'):
             self.assertIn(line, case.summary())
         case.set_social('alcohol', 'quit', '5')
         case.set_social('betel', 'denied')
@@ -98,7 +98,7 @@ class IntakeTest(unittest.TestCase):
         case.set_social('alcohol', 'denied')
         self.assertIn('Alcohol: denied', case.summary())
         with self.assertRaises(ValueError):
-            case.set_social('alcohol', 'unknown')
+            case.set_social('alcohol', 'invalid')
 
     def test_disease_treatments(self):
         from intake import TREATMENTS
@@ -124,13 +124,13 @@ class IntakeTest(unittest.TestCase):
 
     def test_tocc_defaults_denied(self):
         case = Intake()
-        for line in ('Travel: denied', 'Occupation: denied', 'Contact: denied', 'Cluster: denied'):
+        for line in ('Travel: 未知／未詢問', 'Occupation: 未知／未詢問', 'Contact: 未知／未詢問', 'Cluster: 未知／未詢問'):
             self.assertIn(line, case.summary())
         case.set_social('travel', 'overseas travel', 'Vietnam, 2 weeks ago')
         case.set_social('occupation', 'other', 'poultry farmer')
         case.set_social('contact', 'TB contact')
         text = case.summary()
-        for line in ('Travel: overseas travel (Vietnam, 2 weeks ago)', 'Occupation: poultry farmer', 'Contact: TB contact', 'Cluster: denied'):
+        for line in ('Travel: overseas travel (Vietnam, 2 weeks ago)', 'Occupation: poultry farmer', 'Contact: TB contact', 'Cluster: 未知／未詢問'):
             self.assertIn(line, text)
         self.assertLess(text.index('【TOCC】'), text.index('Travel:'))
         with self.assertRaises(ValueError):

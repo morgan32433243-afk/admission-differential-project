@@ -92,8 +92,8 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         from overview_prototype import DefaultNonePanel, DefaultNoneModal
         controller, panels = make_overview(12)
         panel = DefaultNonePanel(controller)
-        self.assertIn('過敏：無', panel.heading())
-        self.assertTrue(all(b.label.startswith('無｜') for b in panel.buttons.values()))
+        self.assertIn('過敏：未知／未詢問', panel.heading())
+        self.assertTrue(all(b.label.startswith('未知｜') for b in panel.buttons.values()))
         opened = []
         class Response:
             async def send_modal(self, modal): opened.append(modal)
@@ -106,6 +106,8 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.refresh()
         self.assertEqual(panel.buttons['allergy'].label, '有｜過敏')
         await panel.buttons['allergy'].callback(interaction)
+        controller.case.set_values({'allergy': '無'})
+        panel.refresh()
         self.assertEqual(panel.buttons['allergy'].label, '無｜過敏')
         self.assertIn('過敏：無', controller.case.summary())
         # 疾病按鈕：點選＝有（非三態），並跳出治療按鈕
@@ -121,11 +123,11 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller, panels = make_overview(12)
         panel = SocialPanel(controller)
         self.assertEqual(len(panel.children), 4)
-        self.assertIn('Substance use: denied', panel.heading())
-        self.assertIn('Alcohol: denied', case_overview(controller.case))
+        self.assertIn('Substance use: 未知／未詢問', panel.heading())
+        self.assertIn('未列項目為未知', case_overview(controller.case))
         for menu in panel.children:
-            self.assertNotIn('unknown', [o.value for o in menu.options])
-            self.assertEqual([o.value for o in menu.options if o.default], ['denied'])
+            self.assertIn('unknown', [o.value for o in menu.options])
+            self.assertEqual([o.value for o in menu.options if o.default], ['unknown'])
         self.assertTrue(all(len(m.options) <= 25 for m in panel.children))
         opened = []
         class Response:
@@ -190,7 +192,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         controller, panels = make_overview(12)
         panel = SocialPanel(controller, TOCC, 'TOCC', button_keys=('occupation',))
         self.assertEqual([type(c).__name__ for c in panel.children], ['Select', 'Button', 'Select', 'Select'])
-        self.assertIn('Occupation: denied', panel.heading())
+        self.assertIn('Occupation: 未知／未詢問', panel.heading())
         opened = []
         class Response:
             async def send_modal(self, modal): opened.append(modal)
@@ -207,7 +209,7 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         modal = SocialModal(panel, 'occupation', 'other', 'x', False)
         modal.detail._value = ''
         await modal.on_submit(interaction)
-        self.assertIn('Occupation: denied', controller.case.summary())
+        self.assertIn('Occupation: 未知／未詢問', controller.case.summary())
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 

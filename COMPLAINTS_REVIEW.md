@@ -2,6 +2,8 @@
 
 **內容未經臨床驗證，需醫師審閱；僅供虛構病例測試，不供臨床決策。**
 
+2026-12-23：程式已為 31 個主訴增加審閱補充提示與自由文字欄位，另更新部分危險徵象；下列原始表格保留為先前草稿，最新補充以 `complaints.py` 的 `REVIEW_PROMPTS` 和模組內容為準。所有內容仍待醫師審閱。參考：[高血糖危象共識](https://diabetesjournals.org/care/article/47/8/1257/156858/Hyperglycemic-Crises-in-Adults-With-Diabetes-A)、[AASLD 腹水穿刺](https://www.aasld.org/liver-fellow-network/core-series/why-series/why-timing-matters-paracentesis-admission-cirrhosis)、[KDIGO 急性高血鉀](https://kdigo.org/wp-content/uploads/2018/04/KDIGO-Acute-Hyperkalemia-conf-report-FINAL.pdf)、[ACEP 急性中風政策](https://www.acep.org/siteassets/new-pdfs/clinical-policies/acuteischemicstrokecp.pdf)。這些來源僅支持部分重點，非全部模組已逐條驗證。
+
 | 模組 | 分類 | 區段數 | 主要鑑別數 | 批次 | 完成狀態 |
 |---|---|---:|---:|---|---|
 | 腹痛（abdominal_pain） | 腸胃肝膽 | 11 | 4 | 1 | 草稿，待醫師審閱 |

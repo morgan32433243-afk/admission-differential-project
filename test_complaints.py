@@ -40,6 +40,13 @@ def test_all_modules_are_drafts():
         assert m['review_status'] == 'needs_human_review'
         assert m['related_complaints']
 
+def test_review_questions_are_available_in_form_and_model_context():
+    assert set(c.REVIEW_PROMPTS) == set(c.COMPLAINTS)
+    for key, module in c.COMPLAINTS.items():
+        assert (key + '_review', '重要細節及檢查時間／前值') in c.notes_fields(key)
+        assert module['review_prompt'] in c.model_context([key])
+    assert '即使無典型感染症狀' in c.model_context(['abdominal_distension'])
+
 
 def test_abnormal_results_include_context_and_existing_groups():
     for key in ('hyperglycemia', 'hyponatremia', 'hyperkalemia', 'acute_kidney_injury'):

@@ -252,8 +252,10 @@ class Intake:
                 hit = [d for d in diseases if d in self.selected_diseases()]
                 if item in denied and hit:
                     out.append(f"相關病史「{item}」標為無，但疾病史勾選了 {'、'.join(hit)}")
-            if '腹部手術' in denied and self.values.get('surgery'):
+            if '腹部手術' in denied and self.values.get('surgery') not in (None, '', '無'):
                 out.append('相關病史「腹部手術」標為無，但手術史有填寫；請確認手術部位')
+            if '腹部手術' in self.selections.get('history', []) and self.values.get('surgery') == '無':
+                out.append('相關病史「腹部手術」標為有，但手術史標為無；請確認')
         treatments = {o for r in self.treatments.values() for o in r['options']}
         for complaint in self.complaints:
             for s in c.sections(complaint):
@@ -319,18 +321,18 @@ class Intake:
         if key not in HISTORY_FIELDS:
             raise ValueError('無效欄位')
         options = {o[0]: o for o in HISTORY_FIELDS[key][1] + [SOCIAL_OTHER]}
-        if choice not in options:
-            raise ValueError('無效選項')
-        if choice == 'denied':
+        if choice == 'unknown':
             self.social.pop(key, None)
             return
+        if choice not in options:
+            raise ValueError('無效選項')
         if options[choice][2] and not (detail or '').strip():
             raise ValueError(f'{HISTORY_FIELDS[key][0]}：{options[choice][1]}')
         self.social[key] = {'choice': choice, 'detail': (detail or '').strip()}
 
     def social_line(self, key):
         record = self.social.get(key)
-        text = social_text(record['choice'], record['detail']) if record else 'denied'
+        text = social_text(record['choice'], record['detail']) if record else '未知／未詢問'
         return f'{HISTORY_FIELDS[key][0]}: {text}'
 
     def set_sex(self, value):
@@ -435,7 +437,7 @@ class Intake:
             detail = self.values.get(key)
             if not detail and key == 'surgery' and abdominal and '腹部手術' in self.selections.get('history', []):
                 detail = '有腹部手術（細節未填）'
-            lines.append(f"{label}：{detail or '無'}")
+            lines.append(f"{label}：{detail or '未知／未詢問'}")
         lines.append('【個人病史】')
         lines.extend(self.social_line(key) for key in SOCIAL)
         value('personal_history', '其他個人病史及生活習慣')

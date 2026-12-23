@@ -261,15 +261,13 @@ class DefaultNoneModal(discord.ui.Modal):
     def __init__(self, panel, key):
         super().__init__(title=DEFAULT_NONE[key] + '｜虛構案例', timeout=600)
         self.panel, self.key = panel, key
-        self.detail = discord.ui.TextInput(label=DEFAULT_NONE[key] + '內容（必填）', style=discord.TextStyle.paragraph,
-                                           required=True, max_length=500)
+        self.detail = discord.ui.TextInput(label='輸入內容；確認無填「無」，空白＝未知', style=discord.TextStyle.paragraph,
+                                           required=False, max_length=500,
+                                           default=panel.controller.case.values.get(key) or None)
         self.add_item(self.detail)
 
     async def on_submit(self, interaction):
         text = str(self.detail).strip()
-        if not text:
-            await interaction.response.send_message('內容空白，維持「無」。', ephemeral=True)
-            return
         self.panel.controller.case.set_values({self.key: text})
         self.panel.refresh()
         await interaction.response.edit_message(content=self.panel.heading(), view=self.panel)
@@ -284,14 +282,7 @@ class DefaultNonePanel(discord.ui.View):
         for key in DEFAULT_NONE:
             button = discord.ui.Button(style=discord.ButtonStyle.secondary)
             async def toggle(interaction, key=key):
-                case = self.controller.case
-                if case.values.get(key):
-                    case.set_values({key: ''})
-                    self.refresh()
-                    await interaction.response.edit_message(content=self.heading(), view=self)
-                    await self.controller.after_case_change(interaction)
-                else:
-                    await interaction.response.send_modal(DefaultNoneModal(self, key))
+                await interaction.response.send_modal(DefaultNoneModal(self, key))
             button.callback = toggle
             self.buttons[key] = button
             self.add_item(button)
@@ -300,13 +291,14 @@ class DefaultNonePanel(discord.ui.View):
     def refresh(self):
         for key, button in self.buttons.items():
             has = bool(self.controller.case.values.get(key))
-            button.label = ('有｜' if has else '無｜') + DEFAULT_NONE[key]
+            value = self.controller.case.values.get(key, '')
+            button.label = ('無｜' if value == '無' else '有｜' if has else '未知｜') + DEFAULT_NONE[key]
             button.style = discord.ButtonStyle.success if has else discord.ButtonStyle.secondary
 
     def heading(self):
         case = self.controller.case
-        lines = ['【手術／用藥／過敏】預設為無；點選輸入內容改為有，再點一次改回無。']
-        lines += [f"{label}：{case.values.get(key) or '無'}" for key, label in DEFAULT_NONE.items()]
+        lines = ['【手術／用藥／過敏】預設未知；點選輸入內容，確認無填「無」。']
+        lines += [f"{label}：{case.values.get(key) or '未知／未詢問'}" for key, label in DEFAULT_NONE.items()]
         return h('\n'.join(lines))
 
     async def interaction_check(self, interaction):
@@ -417,7 +409,7 @@ class SocialModal(discord.ui.Modal):
         try:
             text = str(self.detail).strip()
             if not text and self.key in self.panel.button_keys:
-                self.panel.controller.case.set_social(self.key, 'denied')
+                self.panel.controller.case.set_social(self.key, 'unknown')
             else:
                 self.panel.controller.case.set_social(self.key, self.choice, text)
         except ValueError as exc:
@@ -445,12 +437,12 @@ class SocialPanel(discord.ui.View):
                 async def open_text(interaction, key=key, title=title):
                     record = self.controller.case.social.get(key)
                     await interaction.response.send_modal(SocialModal(
-                        self, key, 'other', f'{title}（空白＝denied）', False, default=record['detail'] if record else None))
+                        self, key, 'other', f'{title}（空白＝未知）', False, default=record['detail'] if record and record['choice'] == 'other' else None))
                 button.callback = open_text
                 self.add_item(button)
                 continue
-            current = case.social.get(key, {}).get('choice', 'denied')
-            choices = options + [SOCIAL_OTHER]
+            current = case.social.get(key, {}).get('choice', 'unknown')
+            choices = [('unknown', None, False)] + options + [SOCIAL_OTHER]
             menu = discord.ui.Select(placeholder=title, row=row, options=[
                 discord.SelectOption(label=f"{title}: {c}", value=c, default=c == current)
                 for c, _, _ in choices])
@@ -469,7 +461,7 @@ class SocialPanel(discord.ui.View):
 
     def heading(self):
         case = self.controller.case
-        hint = '預設 denied；有的話從下拉選單改選' + ('，Occupation 點按鈕輸入職業' if 'occupation' in self.button_keys else '') + '。'
+        hint = '預設未知；明確詢問後再選擇' + ('，Occupation 點按鈕輸入職業' if 'occupation' in self.button_keys else '') + '。'
         return h('\n'.join([f'【{self.title}】{hint}'] + [case.social_line(key) for key in self.fields]))
 
     async def interaction_check(self, interaction):
@@ -838,6 +830,8 @@ class ComplaintPanel(_OwnerView):
         notes = [f'{label}：{case.values[k]}' for k, label in cm.notes_fields(self.current) if case.values.get(k)]
         lines += notes[:3]
         lines.append('⚠ 危險徵象（草稿）：' + '、'.join(m['red_flags']))
+        lines.append('補充重點（可在補充說明記錄）：' + m['review_prompt'])
+        lines.append('合併項目選「無」表示各項均已確認無；未逐項確認請保留未知。')
         if self.current in cm.UNCOVERED_TESTS:
             lines.append('未設欄位：' + '、'.join(cm.UNCOVERED_TESTS[self.current]) + '（結果寫在「影像與其他檢查」）')
         if self.current in cm.ELSEWHERE_TESTS:

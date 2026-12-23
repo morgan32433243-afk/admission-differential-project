@@ -1,10 +1,24 @@
 # 住院新病人鑑別診斷工具：規劃交班
 
 本機：`/Users/morgan/admission-differential-project`  
-GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`，分支 `main`  
+GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`；目前工作及備份分支 `codex/email-flow`
 此交班更新前的備份提交：`9cbefe6`。接手時以 `git status`、`git log` 與遠端狀態為準；不要假設儲存庫可見性，先核對 GitHub 設定。
 
 ## 最新狀態：2026-12-07
+
+2026-12-23：更新 README，整理 31 主訴、主治醫師視角提示詞、已部署狀態、虛構案例測試及寄信驗證限制；目前工作分支為 `codex/email-flow`。本機收件人設定 `email_local.json` 與 `data/` 不納入 Git。
+
+2026-12-23 22:03：使用者同意後重啟 Clinical gateway 載入新版主治醫師視角提示詞；停止時日誌記載 active_at_start=0，22:03:49 已重新連接 Discord。重啟後新版提示詞尚未透過 Discord 端到端實測；本機虛構案例及 63 項測試結果見下。
+
+2026-12-23：依使用者要求修改 `model_runner.py` 核心提示詞，要求以主治醫師審閱住院鑑別的方式整合病程、已知支持與不支持線索、危險可能性、未知與矛盾，避免將主訴草稿清單視為病人事實或固定診斷，維持原 JSON 欄位及虛構案例限制。63 項 pytest、5 項子測試通過；Claude 與 Codex 均以同一虛構案例成功回傳可解析結果（各 4 項主要鑑別、5 項不可遺漏）。測試不證明臨床正確性。程式已改但尚未重啟 Clinical gateway；本機實測不會寄信。重啟前確認使用者同意及進行中互動。
+
+2026-12-23 約 21:57：使用者回報完成 Discord 虛構案例。gateway 日誌於 21:53 記錄 admission demo 入口；寄信 ledger 最後修改於 21:57:25，最新紀錄狀態為 submitted（Mail.app 已接受提交），與此次測試時間相符。ledger 不含時間欄位或案例內容，不能單憑它獨立證實是哪一案例，也不能證實醫院信箱收到。Discord 畫面與模型輸出未直接讀取；需使用者確認鑑別與醫院端信件。不要重複觸發寄送。
+
+2026-12-23（後續測試）：使用本機 Intake 建立「發燒＋呼吸喘」虛構案例，將摘要與主訴提示交由 model_runner 實際執行；Codex 回傳主要鑑別 5 項、不可遺漏 6 項，Claude 回傳 4 項、7 項，均通過結構解析。這不代表臨床正確性或 gateway 執行環境已驗證。63 項 pytest 和 5 項子測試通過，寄信測試仍為 dry-run／模擬。設定檢查顯示 automatic、auto_send=true、dry_run=false；本次未觸發實際寄送。Chrome 自動化初始化失敗，Discord／iPhone 操作、gateway 內的模型呼叫及醫院信箱實收仍待虛構案例端到端測試。
+
+2026-12-23 21:50（Codex）：依使用者同意重啟 Clinical gateway 以載入主訴審閱更新；停止時日誌顯示 active_at_start=0，21:50:17 Discord 已重新連線，服務執行中。重啟後尚未進行 Discord／iPhone 虛構案例端到端測試或醫院收信驗證。重啟前的子程序只有 clinical MCP server，最近記錄的 admission interaction 為 12-16 15:09。pytest 63 項及 5 項子測試通過。
+
+2026-12-23：依使用者要求將 31 個主訴審閱缺口加入本機原型。每個主訴增加畫面與模型用的待確認重點，以及可記錄重要細節、檢查時間及前值的自由文字欄位；腹水、皮疹、關節痛的危險提示亦已補強。提示是草稿，不是病人資料、完整清單或臨床驗證。手術／用藥／過敏及個人史／TOCC 預設改為未知；手術等在表單明確填「無」才記錄為無，社會史明選 denied 才記錄為否定。合併選項的「無」僅用於各項均已確認無。檢驗時間目前是自由文字補充，並非逐筆結構化時間；合併三態選項尚未拆成獨立欄位。修改尚未載入 Clinical gateway，仍需 Discord／iPhone 虛構案例端到端驗證與醫師審閱；重啟會清除互動中問診，勿未確認即重啟。
 
 2026-12-15 22:24（Codex）：使用者確認 Gmail 預覽後，同意自動寄至指定醫院信箱並同意重啟 gateway。本機未追蹤設定已切換為自動寄送、主旨 `new pa`；診斷生成後使用確認摘要寄送，僅供虛構案例。重啟前未見 `claude -p`／`codex exec`，最近記錄的問診互動為 22:19:05；22:24:19 Discord 已重新連線，重啟後未見新 ERROR／Traceback。全部 62 項 pytest 通過（另有 5 項子測試；audioop 棄用警告）。**醫院信箱端到端自動寄送尚未實測**；使用者確認了 Gmail 預覽。收件人設定保留於未追蹤的 `email_local.json`，不含在 Git 備份。寄送成功指 Mail.app 接受，不能直接推定醫院已收信；若提交結果不明，須先檢查 Mail.app，不自動重試。不同虛構案例若確認摘要完全相同，也會被防重複機制阻擋。
 

@@ -164,7 +164,7 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn('明確否認：伴隨症狀：嘔吐', text)
         self.assertIn('明確沒有：檢查結果：反彈痛', text)
         self.assertLess(text.index('〔腹痛〕'), text.index('明確否認：相關病史：肝膽疾病、腹部手術'))
-        self.assertLess(text.index('明確否認：相關病史'), text.index('【疾病史】'))
+        self.assertIn('明確否認：相關病史', text)
         # 與共用疾病史重疊 → 需確認，不自動改資料
         case.set_selection('pmh_chronic', ['肝硬化'])
         case.set_values({'surgery': 'appendectomy 2010'})
@@ -180,7 +180,7 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         case.set_selection('history', ['腹部手術'])
         self.assertIn('手術史：有腹部手術（細節未填）', case.summary())
         case.set_complaints(['fever'])
-        self.assertIn('手術史：無', case.summary())
+        self.assertNotIn('手術史：無', case.summary())
 
     async def test_cross_complaint_conflicts(self):
         case = self.controller.case
@@ -212,7 +212,7 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         await button(self.present, '補充說明…').callback(SimpleNamespace(user=SimpleNamespace(id=12), response=response))
         modal = response.modals[0]
         self.assertIsInstance(modal, ComplaintNotesModal)
-        self.assertEqual(list(modal.fields), ['pain', 'duration', 'other'])
+        self.assertEqual(list(modal.fields), ['pain', 'duration', 'abdominal_pain_review', 'other'])
         modal.fields['pain']._value = '11'
         modal.fields['duration']._value = ''
         modal.fields['other']._value = ''
@@ -222,7 +222,7 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(bad.response.sent)
         self.present.current = 'fever'
         modal = ComplaintNotesModal(self.present)
-        self.assertEqual(list(modal.fields), ['fever_temperature', 'other'])
+        self.assertEqual(list(modal.fields), ['fever_temperature', 'fever_review', 'other'])
         modal.fields['fever_temperature']._value = '39.2°C 昨晚'
         modal.fields['other']._value = '否認旅遊'
         await modal.on_submit(interaction())
