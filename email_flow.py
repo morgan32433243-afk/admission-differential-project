@@ -38,8 +38,7 @@ def identifier_hits(text: str) -> list[str]:
 def build_message(snapshot: str, sections: dict, engine: str) -> str:
     if not snapshot.strip() or engine not in ('claude', 'codex'):
         raise EmailError('摘要或模型資料無效')
-    lines = ['虛構案例｜模型草稿需人工審閱', '主訴模組內容尚未經臨床驗證。',
-             '未列項目為未知，不代表陰性。', '', '【醫師確認的摘要】', snapshot,
+    lines = ['虛構案例', '未列項目為未知，不代表陰性。', '', '【醫師確認的摘要】', snapshot,
              '', f'【{engine} 初步鑑別】']
     for key, title in (('main_differential', '主要鑑別'), ('must_not_miss', '不可遺漏診斷')):
         lines.append(f'\n【{title}】')

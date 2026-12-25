@@ -225,7 +225,7 @@ class IntakeView(discord.ui.View):
         try:
             async with model_lock:
                 sections = await asyncio.to_thread(generate, snapshot + model_context(self.case.complaints), engine)
-            lines = [f'虛構案例｜{engine} 初步鑑別（需人工審閱；不可遺漏清單不代表完整排除）']
+            lines = [f'虛構案例｜{engine} 初步鑑別（不可遺漏清單不代表完整排除）']
             if snapshot != self.case.summary():
                 lines.append('注意：產生期間收案資料已變更；此結果依舊摘要產生，請重新確認並產生。')
             for key, title in [('main_differential', '主要鑑別'), ('must_not_miss', '不可遺漏診斷')]:

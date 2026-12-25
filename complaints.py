@@ -159,11 +159,258 @@ _RELATED = {
 for _key, _related in _RELATED.items():
     COMPLAINTS[_key]['related_complaints'] = _related
 
+# 第一批新增入口：分別記錄症狀與實際觀察，不能把主訴直接當作確診。
+_ADDITIONS = [
+ ('chest_discomfort','胸悶或胸部不適','心肺','突然、逐漸、持續、反覆','活動時、休息時、呼吸相關、進食相關',
+  '呼吸喘、冒冷汗、噁心、暈厥、背痛','心血管疾病、近期手術、荷爾蒙使用','血流動力不穩、脈搏差異、呼吸窘迫',
+  '血流動力不穩、呼吸窘迫、暈厥','Gastroesophageal reflux disease; Musculoskeletal chest discomfort; Pneumonia',
+  'Acute coronary syndrome; Aortic dissection; Pulmonary embolism; Pneumothorax',
+  'blood_cbc1 blood_renal blood_cardiac','依臨床情況選擇胸部X光或其他影像',
+  '記錄起病與持續時間、心電圖及心血管風險；不典型表現不能排除急性冠心症。',('chest_pain','dyspnea')),
+ ('low_oxygen','血氧下降或需氧增加','心肺','突然、逐漸、持續、波動','室內空氣下降、氧氣需求增加、基線未知',
+  '呼吸喘、咳嗽、發燒、胸痛、意識改變','既往氧氣使用、近期手術、久臥','呼吸窘迫、單側呼吸音降低、濕囉音',
+  '呼吸窘迫、血流動力不穩、意識惡化','Pneumonia; Heart failure; Atelectasis; Chronic lung disease exacerbation',
+  'Pulmonary embolism; Pneumothorax; Acute respiratory failure',
+  'blood_cbc1 blood_renal blood_gas','依情況胸部X光或肺血管影像',
+  '確認量測品質、基線與目前氧氣設備及流量；血氧值應結合臨床狀態。',('dyspnea','fever')),
+ ('hypoglycemia','血糖過低','異常檢驗','偶然發現、症狀就醫、反覆、持續','攝取減少、近期藥物變更、近期運動',
+  '冒汗、心悸、意識改變、抽搐、局部無力','胰島素使用、降血糖藥使用、腎功能異常','意識程度下降、局部神經缺損、低灌流徵象',
+  '意識改變、抽搐、無法安全吞嚥','Medication-associated hypoglycemia; Reduced intake; Infection-related hypoglycemia',
+  'Severe hypoglycemia; Sepsis; Adrenal insufficiency',
+  'blood_renal blood_lyte1 blood_liver','依臨床線索選擇影像',
+  '確認實測血糖、採檢時間及症狀，注意降糖藥暴露與反覆低血糖；症狀需即時評估。',('altered_consciousness','seizure')),
+ ('speech_difficulty','言語困難或口齒不清','神經','突然、逐漸、短暫後改善、持續','說話困難、理解困難、口齒不清、基線未知',
+  '肢體無力、感覺異常、視力改變、頭痛','抗凝血劑、近期外傷、既往中風','顏面不對稱、單側肌力下降、注視偏斜',
+  '突發神經症狀、意識惡化、氣道受威脅','Migraine with aura; Postictal deficit; Medication effect',
+  'Acute ischemic stroke; Intracranial hemorrhage; Hypoglycemia',
+  'blood_cbc1 blood_lyte1 blood_coag','依情況緊急頭部影像及血管影像',
+  '記錄最後正常時間、血糖與基線；即使症狀改善仍需考慮短暫性腦缺血。',('focal_weakness','altered_consciousness')),
+ ('numbness','肢體麻木或感覺異常','神經','突然、逐漸、持續、反覆','單側、雙側、上肢、下肢、局部範圍',
+  '肢體無力、言語困難、視力改變、背痛','糖尿病、近期外傷、抗凝血劑使用','局部神經缺損、步態不穩、肌力下降',
+  '突發局部神經症狀、呼吸受損、意識惡化','Peripheral neuropathy; Nerve compression; Metabolic disturbance',
+  'Acute ischemic stroke; Intracranial hemorrhage; Spinal cord compression',
+  'blood_cbc1 blood_renal blood_lyte1 blood_other','依臨床線索選擇腦部或脊椎影像',
+  '釐清分布、起始與最後正常時間、伴隨肌力及膀胱腸道變化。',('focal_weakness','back_flank_pain')),
+ ('reduced_intake','食慾或進食量下降','感染與全身','突然、漸進、持續、反覆','食慾下降、進食量減少、飲水量減少、基線未知',
+  '體重減輕、吞嚥困難、噁心、腹痛','近期藥物調整、生活環境改變、既往吞嚥問題','脫水徵象、意識改變、肌肉流失',
+  '無法進食飲水、意識惡化、低灌流','Medication adverse effect; Infection; Depression; Malnutrition',
+  'Sepsis; Bowel obstruction; Acute kidney injury',
+  'blood_cbc1 blood_renal blood_lyte1 blood_liver','依臨床線索選擇影像',
+  '釐清下降時間、平時攝取、吞嚥及障礙原因；不預設飲食下降的病因。',('weight_loss','dysphagia')),
+ ('constipation','便秘或排便減少','腸胃肝膽','突然、漸進、持續、反覆','排便頻率減少、排便困難、糞便變硬、排氣減少',
+  '腹痛、腹脹、嘔吐、血便','近期腹部手術、近期藥物調整、既往便秘','腹部膨隆、腹部壓痛、腹膜刺激徵',
+  '持續嘔吐、腹膜刺激徵、休克','Functional constipation; Medication-associated constipation; Fecal impaction',
+  'Bowel obstruction; Perforated viscus; Colorectal malignancy',
+  'blood_cbc1 blood_renal blood_lyte1','依臨床情況選擇腹部影像',
+  '記錄平時與目前排便、最後排便及排氣時間、腹部手術和用藥。',('abdominal_pain','abdominal_distension')),
+ ('gait_change','步態改變或無法行走','神經','突然、漸進、持續、反覆','步態不穩、站立困難、行走困難、基線未知',
+  '頭暈、肢體無力、感覺異常、背痛','近期跌倒、近期藥物調整、行走輔具使用','局部神經缺損、肌力下降、肢體變形',
+  '突發神經症狀、無法站立、疑似骨折','Medication adverse effect; Deconditioning; Orthostatic hypotension',
+  'Acute ischemic stroke; Spinal cord compression; Hip fracture',
+  'blood_cbc1 blood_renal blood_lyte1','依臨床線索選擇腦部、脊椎或骨骼影像',
+  '釐清步態基線及改變時間，區分平衡、肌力、疼痛及神經症狀。',('dizziness','fall_elderly')),
+ ('wound','傷口或潰瘍','感染與全身','突然、漸進、持續、反覆','局部傷口、潰瘍、範圍擴大、分泌物',
+  '發燒、局部疼痛、局部紅腫、肢體麻木','糖尿病、免疫抑制、近期手術','周邊紅熱、皮膚變色、低灌流徵象',
+  '快速擴大、全身低灌流、疼痛明顯加劇','Pressure injury; Venous ulcer; Local wound infection',
+  'Necrotizing soft tissue infection; Sepsis; Limb ischemia',
+  'blood_cbc1 blood_inflam blood_renal','依深部感染或血流疑慮選擇檢查',
+  '記錄部位、起始、範圍、分泌物、疼痛與循環狀態；勿只依外觀排除深部感染。',('skin_rash','fever')),
+ ('vision_change','視力突然改變或複視','神經','突然、漸進、持續、反覆','單眼、雙眼、視野缺損、複視',
+  '頭痛、肢體無力、言語困難、眼痛','近期外傷、既往眼病、抗凝血劑使用','瞳孔異常、眼球運動異常、局部神經缺損',
+  '突然視力喪失、突發神經缺損、意識惡化','Ocular disease; Migraine with aura; Cranial nerve dysfunction',
+  'Acute ischemic stroke; Retinal vascular occlusion; Acute angle-closure glaucoma',
+  'blood_cbc1 blood_lyte1','依情況安排眼科檢查或腦部影像',
+  '記錄最後正常時間、單雙眼、視力或視野與眼球運動症狀；突發變化需即時評估。',('focal_weakness','headache')),
+ ('poor_oral_intake','無法進食或飲水','感染與全身','突然、漸進、持續、反覆','飲食困難、飲水困難、無法吞口水、基線未知',
+  '吞嚥疼痛、嘔吐、呼吸喘、意識改變','既往吞嚥問題、近期藥物調整、神經疾病','脫水徵象、呼吸窘迫、局部神經缺損',
+  '無法吞口水、呼吸窘迫、嚴重意識改變','Dysphagia; Medication adverse effect; Nausea or vomiting',
+  'Esophageal food impaction; Acute ischemic stroke; Bowel obstruction',
+  'blood_cbc1 blood_renal blood_lyte1','依情況選擇吞嚥或其他檢查',
+  '釐清不能進食飲水的具體原因、開始時間、最後攝取及氣道狀態。',('dysphagia','reduced_intake')),
+ ('chills','畏寒或寒顫','感染與全身','突然、漸進、持續、反覆','主觀畏寒、寒顫發作、測得體溫異常、基線未知',
+  '發燒、咳嗽、排尿疼痛、腹痛','免疫抑制、血管內導管、近期抗生素','意識改變、呼吸窘迫、皮膚局部紅腫',
+  '低血壓、意識改變、呼吸窘迫','Respiratory infection; Urinary tract infection; Drug reaction',
+  'Sepsis; Bacteremia; Acute cholangitis',
+  'blood_cbc1 blood_inflam blood_renal blood_liver urine','依臨床線索選擇影像',
+  '記錄實測體溫、發作時間及感染風險；未發燒不能排除嚴重感染。',('fever','dyspnea')),
+ ('skin_pruritus','皮膚搔癢','感染與全身','突然、漸進、持續、反覆','局部、廣泛、夜間加劇、皮疹伴隨',
+  '黃疸、發燒、體重減輕、呼吸困難','新增藥物、腎臟疾病、肝膽疾病','皮膚剝落、黏膜受累、鞏膜黃染',
+  '呼吸困難、低血壓、皮膚剝落或黏膜受累','Dermatitis; Drug eruption; Cholestasis; Uremic pruritus',
+  'Anaphylaxis; Severe cutaneous adverse reaction; Biliary obstruction',
+  'blood_cbc1 blood_renal blood_liver blood_bil1','依臨床線索選擇影像',
+  '記錄分布、是否有皮疹、藥物時間與全身症狀；未知資料不能當陰性。',('skin_rash','jaundice')),
+ ('generalized_edema','全身腫脹','感染與全身','突然、漸進、持續、反覆','臉部、上肢、下肢、腹部',
+  '呼吸喘、尿量減少、發燒、皮膚搔癢','心臟疾病、腎臟疾病、肝臟疾病','周邊水腫、呼吸窘迫、低灌流徵象',
+  '呼吸窘迫、血流動力不穩、快速進展', 'Heart failure; Kidney disease; Liver disease; Medication-associated edema',
+  'Anaphylaxis; Pulmonary edema; Acute kidney injury',
+  'blood_cbc1 blood_renal blood_liver blood_lyte1 urine','依臨床線索選擇影像',
+  '記錄分布、起病、體重與尿量變化，並確認呼吸道及循環狀態。',('leg_edema','dyspnea')),
+]
+for _key, _label, _category, _course, _pattern, _associated, _history, _exam, _flags, _main, _must, _labs, _imaging, _hint, _related in _ADDITIONS:
+    COMPLAINTS[_key] = module(_key, _label, _category,
+        [h(_key, ('course', '發作與病程'), _course), h(_key, ('pattern', '表現與情境'), _pattern)],
+        _associated, _history, _exam, _flags, _main, _must, _labs, _imaging, _hint,
+        _related, [('details', '時間、程度及補充')])
+
+# 原有合併入口及其資料鍵保留；新入口不推測舊答案的具體分項。
+SPLIT_VARIANTS = {
+    'cough': ('咳嗽', 'cough_hemoptysis', '記錄咳嗽時間、痰量及性質、血絲與呼吸變化。'),
+    'hemoptysis': ('咳血', 'cough_hemoptysis', '區分咳血、鼻咽出血及吐血；記錄次數、量與氣道風險。'),
+    'nausea': ('噁心', 'nausea_vomiting', '記錄噁心病程、進食與用藥關係及是否伴隨嘔吐。'),
+    'vomiting': ('嘔吐', 'nausea_vomiting', '記錄嘔吐次數、量與性質、攝取與排便排氣。'),
+    'vertigo': ('眩暈', 'dizziness', '記錄旋轉感、起始持續時間、誘發方式、步態及聽力。'),
+    'presyncope': ('頭昏或快昏倒', 'dizziness', '記錄姿勢、前驅症狀、是否意識喪失、心悸與心電圖。'),
+    'dysuria': ('排尿疼痛', 'urinary_symptoms', '記錄疼痛部位與病程、發燒、尿液變化及導尿史。'),
+    'frequency_urgency': ('頻尿或急尿', 'urinary_symptoms', '區分排尿頻率增加與總尿量增加，記錄夜尿和伴隨症狀。'),
+    'urinary_retention': ('排尿困難或尿滯留', 'urinary_symptoms', '記錄最後排尿時間、尿量、下腹膨隆與阻塞徵象。'),
+    'oliguria': ('尿量減少或無尿', 'urinary_symptoms', '記錄尿量、時間、基線、攝取及是否能排出膀胱尿液。'),
+    'hematuria': ('血尿', 'urinary_symptoms', '記錄肉眼或檢驗發現、時間、血塊、疼痛與抗凝藥。'),
+    'back_pain': ('背痛', 'back_flank_pain', '記錄部位、外傷、神經症狀、會陰感覺及膀胱腸道功能。'),
+    'flank_pain': ('側腰痛', 'back_flank_pain', '記錄側別、放射、發燒、排尿症狀及阻塞風險。'),
+    'bloating': ('腹脹', 'abdominal_distension', '記錄發作時間、腹圍變化、嘔吐及最後排便排氣。'),
+    'ascites': ('已知或疑似腹水', 'abdominal_distension', '記錄腹水證據、肝病、近期穿刺及感染或腎功能變化。'),
+    'hematemesis': ('吐血或咖啡色嘔吐', 'gi_bleeding', '記錄出血外觀、量與次數、氣道情況及用藥。'),
+    'melena': ('黑便', 'gi_bleeding', '記錄顏色、次數、量、近期用藥與循環症狀。'),
+    'hematochezia': ('鮮血便或暗紅血便', 'gi_bleeding', '記錄血色、量、次數、腹痛與循環症狀。'),
+    'anemia': ('貧血', 'anemia_bleeding_tendency', '記錄血紅素數值及時間、基線、出血及相關症狀。'),
+    'bruising_bleeding': ('容易瘀青或出血', 'anemia_bleeding_tendency', '記錄出血位置、時間、程度、藥物與血球凝血結果。'),
+    'joint_pain_only': ('關節痛', 'joint_pain', '記錄關節部位、數量、起病、外傷及活動受限。'),
+    'joint_swelling': ('關節腫脹', 'joint_pain', '記錄關節部位、起病、紅熱、人工關節及近期處置。'),
+    'unilateral_leg_swelling': ('單側下肢腫脹', 'leg_edema', '記錄側別、時間、疼痛、局部皮膚及血栓風險。'),
+    'bilateral_leg_edema': ('雙側下肢水腫', 'leg_edema', '記錄時間、對稱性、呼吸症狀、用藥及基線。'),
+    'leg_swelling_unspecified': ('下肢腫脹側別未知', 'leg_edema', '先確認單側或雙側、起始時間及疼痛。'),
+}
+for _key, (_label, _parent, _focus) in SPLIT_VARIANTS.items():
+    _item = deepcopy(COMPLAINTS[_parent])
+    _item['label'] = _label
+    for _group in ('hpi', 'associated', 'history', 'exam'):
+        for _i, _section in enumerate(_item[_group]):
+            _section['key'] = f'split_{_parent}_{_group}_{_i}'
+    _item['free_text'] = [('split_' + _parent + '_details', '共用時間、程度及補充')]
+    _item['model_hint'] = _focus
+    _item['related_complaints'] = [k for k in _item['related_complaints'] if k != _key]
+    COMPLAINTS[_key] = _item
+
+# 相近入口沿用對應領域的問診骨架，再加上獨立的主訴重點。
+DERIVED_ENTRIES = {
+    'wheezing': ('喘鳴', 'dyspnea', '記錄開始時間、呼吸功、既往氣喘或阻塞性肺病及暴露。'),
+    'tachycardia': ('心跳過快', 'palpitation', '記錄心率、測量時間、心電圖、血壓、症狀及基線。'),
+    'bradycardia': ('心跳過慢', 'palpitation', '記錄心率、測量時間、心電圖、血壓、症狀與相關藥物。'),
+    'odynophagia': ('吞嚥疼痛', 'dysphagia', '區分吞嚥疼痛與吞嚥困難，記錄進食飲水及口水處理能力。'),
+    'heartburn': ('胃灼熱或逆流', 'chest_pain', '記錄部位、時間、進食或活動關係及相關胸部症狀。'),
+    'rectal_pain': ('肛門或直腸疼痛', 'gi_bleeding', '記錄疼痛時間、排便關聯、出血及局部腫脹。'),
+    'abdominal_mass': ('腹部腫塊', 'abdominal_distension', '記錄發現時間、部位、變化、疼痛及相關檢查結果。'),
+    'acute_behavior_change': ('記憶或行為急性改變', 'altered_consciousness', '記錄平時認知與功能、最後正常時間、變化速度及藥物。'),
+    'generalized_motor_weakness': ('非單側肢體無力', 'weakness', '區分主觀疲倦與客觀肌力下降，記錄分布、進展及呼吸吞嚥功能。'),
+    'involuntary_movement': ('不自主動作或顫抖', 'seizure', '記錄目擊動作、持續時間、意識狀態、誘因及藥物。'),
+    'localized_inflammation': ('局部紅腫熱痛', 'wound', '記錄部位、起病、擴展速度、疼痛、傷口及循環狀態。'),
+    'lymphadenopathy': ('淋巴結或頸部腫塊', 'fever', '記錄位置、出現時間、變化、疼痛、發燒及體重變化。'),
+}
+for _key, (_label, _parent, _focus) in DERIVED_ENTRIES.items():
+    _item = deepcopy(COMPLAINTS[_parent])
+    _item['label'] = _label
+    for _group in ('hpi', 'associated', 'history', 'exam'):
+        for _i, _section in enumerate(_item[_group]):
+            _section['key'] = f'{_key}_{_group}_{_i}'
+    _item['free_text'] = [(_key + '_details', '時間、程度及補充')]
+    _item['model_hint'] = _focus
+    _item['related_complaints'] = [k for k in _item['related_complaints'] if k != _key]
+    COMPLAINTS[_key] = _item
+
+# 對症狀差異較大的入口使用專屬候選，避免直接沿用不相符的父模組清單。
+DIFFERENTIAL_OVERRIDES = {
+    'cough': ('Respiratory infection; Asthma; Medication-associated cough', 'Pneumonia; Pulmonary embolism; Lung malignancy'),
+    'hemoptysis': ('Respiratory infection; Bronchiectasis; Malignancy', 'Massive hemoptysis; Pulmonary embolism; Tuberculosis'),
+    'nausea': ('Medication adverse effect; Gastroenteritis; Metabolic disturbance', 'Bowel obstruction; Diabetic ketoacidosis; Acute coronary syndrome'),
+    'vomiting': ('Gastroenteritis; Medication adverse effect; Gastroparesis', 'Bowel obstruction; Diabetic ketoacidosis; Ectopic pregnancy'),
+    'vertigo': ('Benign paroxysmal positional vertigo; Vestibular neuritis', 'Posterior circulation stroke; Intracranial hemorrhage'),
+    'presyncope': ('Orthostatic hypotension; Vasovagal presyncope; Medication effect', 'Cardiac arrhythmia; Acute blood loss; Acute coronary syndrome'),
+    'dysuria': ('Urinary tract infection; Urethritis; Urinary tract stone', 'Obstructed infected urinary tract; Sepsis'),
+    'frequency_urgency': ('Urinary tract infection; Overactive bladder; Hyperglycemia', 'Urinary retention with infection; Severe hyperglycemia'),
+    'urinary_retention': ('Bladder outlet obstruction; Medication effect; Neurogenic bladder', 'Obstructive kidney injury; Cauda equina syndrome; Obstructed infected urinary tract'),
+    'oliguria': ('Volume depletion; Acute kidney injury; Urinary obstruction', 'Severe hyperkalemia; Obstructed infected urinary tract; Shock'),
+    'hematuria': ('Urinary tract infection; Urinary tract stone; Malignancy', 'Clot retention; Obstructed infected urinary tract; Glomerulonephritis'),
+    'back_pain': ('Musculoskeletal back pain; Vertebral fracture; Degenerative spine disease', 'Cauda equina syndrome; Spinal epidural abscess; Aortic aneurysm'),
+    'flank_pain': ('Urinary tract stone; Pyelonephritis; Musculoskeletal pain', 'Obstructed infected urinary tract; Aortic aneurysm; Renal infarction'),
+    'bloating': ('Constipation; Ascites; Bowel obstruction', 'Bowel ischemia; Perforated viscus; Spontaneous bacterial peritonitis'),
+    'ascites': ('Cirrhosis-associated ascites; Malignant ascites; Cardiac ascites', 'Spontaneous bacterial peritonitis; Perforated viscus'),
+    'hematemesis': ('Peptic ulcer bleeding; Variceal bleeding; Mallory-Weiss tear', 'Massive upper gastrointestinal hemorrhage; Variceal bleeding'),
+    'melena': ('Peptic ulcer bleeding; Angiodysplasia; Gastrointestinal malignancy', 'Massive upper gastrointestinal hemorrhage; Variceal bleeding'),
+    'hematochezia': ('Diverticular bleeding; Hemorrhoids; Angiodysplasia', 'Massive gastrointestinal hemorrhage; Ischemic colitis'),
+    'anemia': ('Iron deficiency anemia; Anemia of chronic inflammation; Vitamin deficiency', 'Acute blood loss; Hemolysis; Acute leukemia'),
+    'bruising_bleeding': ('Medication-associated bleeding; Thrombocytopenia; Coagulation disorder', 'Major hemorrhage; Thrombotic thrombocytopenic purpura; Acute leukemia'),
+    'joint_pain_only': ('Osteoarthritis; Crystal-induced arthritis; Rheumatoid arthritis', 'Septic arthritis; Necrotizing soft tissue infection'),
+    'joint_swelling': ('Crystal-induced arthritis; Rheumatoid arthritis; Traumatic joint injury', 'Septic arthritis; Necrotizing soft tissue infection'),
+    'unilateral_leg_swelling': ('Venous insufficiency; Cellulitis; Local injury', 'Deep venous thrombosis; Necrotizing soft tissue infection'),
+    'bilateral_leg_edema': ('Heart failure; Kidney disease; Medication-associated edema', 'Pulmonary edema; Acute kidney injury'),
+    'leg_swelling_unspecified': ('Heart failure; Venous insufficiency; Medication-associated edema', 'Deep venous thrombosis; Pulmonary edema'),
+    'bradycardia': ('Medication-associated bradycardia; Sinus node dysfunction; Hypothyroidism', 'High-grade atrioventricular block; Acute coronary syndrome; Hyperkalemia'),
+    'odynophagia': ('Esophagitis; Oropharyngeal inflammation; Gastroesophageal reflux disease', 'Esophageal food impaction; Esophageal perforation'),
+    'rectal_pain': ('Anal fissure; Hemorrhoids; Perianal abscess', 'Necrotizing soft tissue infection; Severe perianal infection'),
+    'abdominal_mass': ('Abdominal wall lesion; Organ enlargement; Ascites', 'Abdominal aortic aneurysm; Abdominal malignancy; Bowel obstruction'),
+}
+for _key, (_main, _must) in DIFFERENTIAL_OVERRIDES.items():
+    COMPLAINTS[_key]['differentials'] = {'main': _main.split('; '), 'must_not_miss': _must.split('; ')}
+
+# 異常結果以觀察值為入口，不將異常本身推定為某種病因。
+RESULT_ENTRIES = {
+ 'hypotension': ('低血壓','blood_cbc1 blood_renal blood_lyte1','Hypovolemia; Medication-associated hypotension; Infection','Sepsis; Hemorrhage; Cardiac arrhythmia','記錄血壓數值及時間、基線、症狀、出血及藥物。'),
+ 'high_blood_pressure': ('血壓升高','blood_renal blood_lyte1 blood_cardiac','Chronic hypertension; Pain-associated blood pressure elevation; Medication effect','Hypertensive emergency; Acute coronary syndrome; Aortic dissection','記錄重複血壓、時間、基線及胸痛、呼吸喘或神經症狀。'),
+ 'hypothermia': ('低體溫','blood_cbc1 blood_renal blood_lyte1 blood_other','Environmental exposure; Medication effect; Endocrine disorder','Sepsis; Hypoglycemia; Cardiac arrhythmia','記錄體溫、測量方法、時間、環境暴露與血糖。'),
+ 'leukocytosis': ('白血球升高','blood_cbc1 blood_cbc3 blood_cbc4','Infection; Inflammation; Medication effect','Sepsis; Hematologic malignancy','記錄數值、分類、時間、趨勢及感染或用藥線索。'),
+ 'leukopenia': ('白血球或中性球低下','blood_cbc1 blood_cbc3 blood_cbc4','Medication-associated cytopenia; Viral infection; Bone marrow disorder','Neutropenic sepsis; Acute leukemia','記錄白血球、中性球絕對數、時間及發燒或化療情況。'),
+ 'thrombocytopenia': ('血小板降低','blood_cbc1 blood_liver blood_coag','Medication-associated thrombocytopenia; Infection; Liver disease','Major bleeding; Thrombotic thrombocytopenic purpura; Disseminated intravascular coagulation','記錄血小板趨勢、出血、藥物、檢體與其他血球結果。'),
+ 'hemoglobin_drop': ('血紅素下降','blood_cbc1 blood_cbc2 blood_renal','Blood loss; Hemolysis; Reduced red cell production','Major hemorrhage; Hemolysis; Acute coronary syndrome','記錄血紅素前後值、時間、出血徵象、輸血及溶血檢驗。'),
+ 'hypernatremia': ('高血鈉','blood_renal blood_lyte1 blood_other','Water deficit; Renal water loss; Sodium gain','Severe symptomatic hypernatremia; Hypovolemic shock','記錄血鈉前後值及時間、血糖、輸入輸出及神經症狀。'),
+ 'hypokalemia': ('低血鉀','blood_renal blood_lyte1 blood_lyte2','Gastrointestinal potassium loss; Renal potassium loss; Medication effect','Cardiac arrhythmia; Severe muscle weakness','記錄血鉀及時間、心電圖、鎂值、腎功能、藥物及流失。'),
+ 'hypercalcemia': ('高血鈣','blood_renal blood_lyte2 blood_liver','Primary hyperparathyroidism; Malignancy-associated hypercalcemia; Medication effect','Severe symptomatic hypercalcemia; Cardiac arrhythmia','記錄總鈣、白蛋白或游離鈣、時間、腎功能與症狀。'),
+ 'hypocalcemia': ('低血鈣','blood_renal blood_lyte2 blood_liver','Vitamin D deficiency; Hypoparathyroidism; Kidney disease','Severe symptomatic hypocalcemia; Cardiac arrhythmia','記錄總鈣、白蛋白或游離鈣、鎂、心電圖及症狀。'),
+ 'metabolic_acidosis': ('代謝性酸中毒','blood_renal blood_lyte1 blood_gas blood_other','Kidney dysfunction; Gastrointestinal bicarbonate loss; Lactic acidosis','Diabetic ketoacidosis; Toxic ingestion; Shock','記錄血氣、電解質、乳酸、血糖、酮體、時間及既往值。'),
+ 'liver_enzymes_high': ('肝酵素上升','blood_cbc1 blood_liver blood_bil1 blood_coag','Viral hepatitis; Drug-induced liver injury; Biliary obstruction','Acute liver failure; Acute cholangitis; Ischemic hepatitis','記錄 AST、ALT、膽紅素、凝血、時間趨勢及藥物。'),
+ 'bilirubin_high': ('膽紅素上升','blood_cbc1 blood_liver blood_bil1 blood_coag','Biliary obstruction; Hepatocellular injury; Hemolysis','Acute cholangitis; Acute liver failure','記錄總與直接膽紅素、肝酵素、時間、發燒與疼痛。'),
+ 'creatinine_high': ('肌酸酐上升','blood_renal blood_lyte1 urine','Volume depletion; Medication-associated kidney injury; Urinary obstruction','Severe hyperkalemia; Obstructed infected urinary tract','記錄肌酸酐前後值、時間、尿量與用藥，不預設已符合急性腎損傷。'),
+ 'proteinuria': ('尿蛋白','blood_renal blood_liver urine','Transient proteinuria; Glomerular disease; Diabetic kidney disease','Rapidly progressive glomerulonephritis; Nephrotic syndrome with complications','記錄尿液檢驗種類、蛋白量、血尿、腎功能及時間。'),
+ 'abnormal_urine': ('尿液檢查異常','blood_renal urine','Urinary tract infection; Urinary contamination; Kidney disease','Obstructed infected urinary tract; Rapidly progressive glomerulonephritis','記錄具體尿液異常、採檢方式、症狀及腎功能。'),
+ 'coagulopathy': ('凝血功能異常','blood_cbc1 blood_liver blood_coag','Anticoagulant effect; Liver disease; Vitamin deficiency','Major bleeding; Disseminated intravascular coagulation','記錄 PT、INR、aPTT、時間、出血及抗凝藥。'),
+ 'high_lactate': ('乳酸上升','blood_cbc1 blood_renal blood_gas','Tissue hypoperfusion; Medication effect; Impaired lactate clearance','Sepsis; Shock; Mesenteric ischemia','記錄乳酸數值、採檢時間、趨勢與血流動力狀態。'),
+ 'troponin_high': ('心肌酵素上升','blood_cbc1 blood_renal blood_cardiac','Myocardial injury; Kidney disease; Tachyarrhythmia','Acute coronary syndrome; Myocarditis; Pulmonary embolism','記錄心肌酵素種類、數值與前後時間、症狀及心電圖。'),
+ 'positive_culture': ('培養陽性','blood_cbc1 blood_inflam blood_renal','True infection; Specimen contamination; Colonization','Bacteremia; Sepsis; Infective endocarditis','記錄採檢部位、採檢時間、菌種、培養狀態與臨床背景。'),
+}
+for _key, (_label, _labs, _main, _must, _focus) in RESULT_ENTRIES.items():
+    COMPLAINTS[_key] = module(_key, _label, '異常檢驗',
+        [h(_key, ('course', '發現情境與病程'), '偶然發現、新發、既往已知、近期變化'),
+         h(_key, ('pattern', '資料狀態'), '有前次結果、有重複檢驗、採檢時間待確認')],
+        '發燒、胸痛、呼吸喘、意識改變、出血', '近期藥物調整、近期感染、近期手術',
+        '低灌流徵象、呼吸窘迫、局部神經缺損',
+        '血流動力不穩、意識惡化、呼吸窘迫', _main, _must, _labs,
+        '依臨床情況選擇檢查', _focus, ('weakness',), [('details', '數值、時間、前值與補充')])
+
+OPEN_ENTRIES = {
+    'other_complaint': ('其他主訴', '輸入病人或提供者描述的主訴、時間、程度與相關資料。'),
+    'multiple_referral': ('多個問題或轉介評估', '記錄轉介原因、各問題與時間、已做檢查及未確認事項。'),
+    'existing_condition_worse': ('既有疾病惡化', '記錄既有疾病、平時狀態、具體惡化表現、時間與已知結果。'),
+}
+for _key, (_label, _focus) in OPEN_ENTRIES.items():
+    _item = module(_key, _label, '感染與全身',
+        [h(_key, ('course', '發作與病程'), '突然、漸進、持續、反覆')],
+        '發燒、胸痛、呼吸喘、意識改變、出血', '近期藥物調整、近期感染、近期手術',
+        '低灌流徵象、呼吸窘迫、局部神經缺損',
+        '血流動力不穩、意識惡化、呼吸窘迫', 'placeholder', 'placeholder',
+        'blood_cbc1 blood_renal blood_lyte1', '依臨床線索選擇檢查', _focus,
+        ('weakness',), [('details', '實際主訴或轉介原因及時間')])
+    _item['differentials'] = {'main': [], 'must_not_miss': []}
+    _item['open_entry'] = True
+    COMPLAINTS[_key] = _item
+
 COMPLAINT_ORDER = list(COMPLAINTS)
+CATEGORY_ALIASES = {'low_oxygen': ('異常檢驗',), 'tachycardia': ('異常檢驗',), 'bradycardia': ('異常檢驗',)}
+
+def in_category(key, category):
+    return COMPLAINTS[key]['category'] == category or category in CATEGORY_ALIASES.get(key, ())
 
 def validate(complaints=None):
     data = COMPLAINTS if complaints is None else complaints
-    errors, seen = [], set()
+    errors, seen = [], {}
     for key, m in data.items():
         def err(message): errors.append(f'{key}: {message}')
         if not re.fullmatch(r'[a-z0-9_]+', key): err('invalid module key')
@@ -173,9 +420,11 @@ def validate(complaints=None):
         options_seen = set()
         for s in sections:
             k = s['key']
-            if not re.fullmatch(r'[a-z0-9_]+', k) or (key != 'abdominal_pain' and not k.startswith(key+'_')): err('invalid section key '+k)
-            if k in seen: err('duplicate key '+k)
-            seen.add(k)
+            parent = SPLIT_VARIANTS[key][1] if key in SPLIT_VARIANTS else None
+            allowed_prefix = 'split_' + parent + '_' if parent else key + '_'
+            if not re.fullmatch(r'[a-z0-9_]+', k) or (key != 'abdominal_pain' and not k.startswith(allowed_prefix)): err('invalid section key '+k)
+            if k in seen and (not parent or seen[k] != (parent, s)): err('duplicate key '+k)
+            seen[k] = (parent, s)
             if s['type'] not in ('multi','single','tristate'): err('invalid type')
             if len(s['title']) > 40 or len(s['options']) > 20 or any(len(x)>40 for x in s['options']): err('section limits')
             if len(set(s['options'])) != len(s['options']): err('duplicate options')
@@ -188,11 +437,13 @@ def validate(complaints=None):
             if s['type'] == 'tristate' and any(x not in ('無','否認','其他') and re.search(r'^(無|否認|未|沒有|不曾|不會)', x) for x in s['options']): err('negative tristate option')
         if len(m['free_text']) > 5: err('too many free text fields')
         for k, label in m['free_text']:
-            if not re.fullmatch(r'[a-z0-9_]+', k) or (key != 'abdominal_pain' and not k.startswith(key+'_')) or len(label)>40: err('invalid free text')
-            if k in seen: err('duplicate key '+k)
-            seen.add(k)
+            parent = SPLIT_VARIANTS[key][1] if key in SPLIT_VARIANTS else None
+            shared = parent and k == 'split_' + parent + '_details'
+            if not re.fullmatch(r'[a-z0-9_]+', k) or (key != 'abdominal_pain' and not (k.startswith(key+'_') or shared)) or len(label)>40: err('invalid free text')
+            if k in seen and (not shared or seen[k] != (parent, label)): err('duplicate key '+k)
+            seen[k] = (parent if shared else None, label)
         if set(m['suggested_labs']) - LAB_KEYS: err('unknown labs')
-        if not all(m['differentials'].get(x) for x in ('main','must_not_miss')): err('missing differential')
+        if not m.get('open_entry') and not all(m['differentials'].get(x) for x in ('main','must_not_miss')): err('missing differential')
         if m['review_status'] != 'needs_human_review' or len(m['model_hint']) > 150: err('review status or hint')
         if not m['red_flags'] or any(not x for x in m['red_flags']): err('missing red flags')
         if any(k not in data for k in m['related_complaints']): err('unknown related complaint')
@@ -200,6 +451,20 @@ def validate(complaints=None):
 
 # 審閱補充：提示是待確認問題，不是病人資料或完整排除清單。
 REVIEW_PROMPTS = {
+    'chest_discomfort': '記錄症狀起始及持續時間、誘發因素、心血管病史及心電圖。',
+    'low_oxygen': '記錄平時與目前血氧、測量時間、氧氣設備及流量，以及變化速度。',
+    'hypoglycemia': '記錄血糖數值及時間、症狀、糖尿病藥物、攝取及是否反覆。',
+    'speech_difficulty': '記錄最後正常時間、具體語言問題、血糖與症狀是否改善。',
+    'numbness': '記錄分布、起始、最後正常時間、肌力及膀胱腸道變化。',
+    'reduced_intake': '記錄平時與目前攝取量、時間、吞嚥情況及體重變化。',
+    'constipation': '記錄平時與近期排便、最後排便排氣時間及腹部手術和藥物。',
+    'gait_change': '記錄原有活動能力、起病時間及步態改變的具體表現。',
+    'wound': '記錄傷口部位、時間、範圍、分泌物、疼痛及肢體循環。',
+    'vision_change': '記錄最後正常時間、單眼或雙眼、視力變化及伴隨神經症狀。',
+    'poor_oral_intake': '釐清不能進食飲水的原因、最後攝取、吞嚥及氣道狀態。',
+    'chills': '記錄實測體溫、寒顫時間、免疫狀態及可能感染線索。',
+    'skin_pruritus': '記錄搔癢分布、皮疹、新藥時間及肝腎相關資料。',
+    'generalized_edema': '記錄分布、起始速度、體重、尿量與呼吸狀態。',
     'abdominal_pain': '起始與最劇烈時間、排便排氣、懷孕可能及婦科症狀；無典型壓痛仍不能排除嚴重病因。',
     'dyspnea': '平時與目前氧氣支持、惡化速度；考慮上呼吸道阻塞及過敏反應。',
     'fever': '免疫抑制、中性球低下、近期化療及感染源；沒有發燒仍可能有嚴重感染。',
@@ -232,17 +497,29 @@ REVIEW_PROMPTS = {
     'hyperkalemia': '鉀值及時間、腎功能、透析、藥物、心電圖；正常心電圖不排除危險高血鉀。',
     'acute_kidney_injury': '基線肌酸酐及時間、尿量趨勢、容量、藥物與尿檢；注意阻塞合併感染、高鉀及肺水腫。',
 }
+REVIEW_PROMPTS.update({k: focus for k, (_, _, focus) in SPLIT_VARIANTS.items()})
+REVIEW_PROMPTS.update({k: focus for k, (_, _, focus) in DERIVED_ENTRIES.items()})
+REVIEW_PROMPTS.update({k: spec[4] for k, spec in RESULT_ENTRIES.items()})
+REVIEW_PROMPTS.update({k: focus for k, (_, focus) in OPEN_ENTRIES.items()})
 for _key, _prompt in REVIEW_PROMPTS.items():
     COMPLAINTS[_key]['review_prompt'] = _prompt
     COMPLAINTS[_key]['free_text'].append((_key + '_review', '重要細節及檢查時間／前值'))
 COMPLAINTS['joint_pain']['red_flags'].append('急性單關節腫痛，即使無發燒')
 COMPLAINTS['skin_rash']['red_flags'].append('皮膚疼痛、黏膜受累或剝落，疑嚴重藥物反應')
 COMPLAINTS['abdominal_distension']['model_hint'] = '區分腹水、腸道脹氣及阻塞；肝硬化腹水非計畫性住院應評估診斷性腹水穿刺，即使無典型感染症狀。'
+# 同一組細分入口必須保持相同的共用選項。
+for _entry in ('cough', 'hemoptysis'):
+    COMPLAINTS[_entry]['hpi'][1]['options'].extend(['咳痰量增加', '痰色改變'])
+COMPLAINTS['constipation']['hpi'][1]['options'].extend(['停止排便', '停止排氣'])
+for _entry in ('bloating', 'ascites'):
+    COMPLAINTS[_entry]['hpi'][1]['options'].extend(['停止排便', '停止排氣'])
 
 # ---- 介面整合（Claude Code 2026-12-15）----
 # 本工具沒有欄位的檢查：只作提醒，摘要中標示「未設欄位、結果未知」，不可視為已納入或正常。
 UNCOVERED_TESTS = {
     'chest_pain': ['心電圖'], 'syncope': ['心電圖'], 'palpitation': ['心電圖'], 'hyperkalemia': ['心電圖'],
+    'hypokalemia': ['心電圖'], 'hypocalcemia': ['心電圖'], 'hypercalcemia': ['游離鈣'],
+    'chest_discomfort': ['心電圖'], 'high_blood_pressure': ['心電圖'], 'troponin_high': ['心電圖'],
     'gi_bleeding': ['血型及交叉試驗'], 'anemia_bleeding_tendency': ['血型及交叉試驗', '鐵學檢查', '溶血檢查（網狀紅血球、haptoglobin）'],
     'hyponatremia': ['血清滲透壓', '尿滲透壓', '尿鈉'], 'hyperglycemia': ['血清滲透壓'],
     'acute_kidney_injury': ['尿鈉', '尿肌酸酐'],
@@ -253,6 +530,11 @@ ELSEWHERE_TESTS = {
     'urinary_symptoms': ['尿液培養→「微生物培養」區', '尿 Nitrite→「抽血與尿液」區'],
     'abdominal_pain': ['驗孕→「抽血與尿液」區'], 'nausea_vomiting': ['驗孕→「抽血與尿液」區'],
 }
+for _key, (_, _parent, _) in {**SPLIT_VARIANTS, **DERIVED_ENTRIES}.items():
+    if _parent in UNCOVERED_TESTS:
+        UNCOVERED_TESTS[_key] = list(UNCOVERED_TESTS[_parent])
+    if _parent in ELSEWHERE_TESTS:
+        ELSEWHERE_TESTS[_key] = list(ELSEWHERE_TESTS[_parent])
 # 主訴本身對應的症狀詞：其他模組把同一症狀標成「無」時列為需確認。
 COMPLAINT_TERMS = {
     'abdominal_pain': ['腹痛'], 'dyspnea': ['呼吸喘'], 'fever': ['發燒'], 'chest_pain': ['胸痛'],
@@ -297,8 +579,11 @@ def model_context(keys):
              'tests depend on clinical context. A combined negative means each item was explicitly confirmed absent):']
     for key in keys:
         m = COMPLAINTS[key]
-        lines.append(f"- {m['label']}: commonly considered {'; '.join(m['differentials']['main'])}. "
-                     f"Must-not-miss candidates: {'; '.join(m['differentials']['must_not_miss'])}. Note: {m['model_hint']}")
+        if m.get('open_entry'):
+            lines.append(f"- {m['label']}: No predefined diagnostic list. Assess the actual documented concern without assuming a cause. Note: {m['model_hint']}")
+        else:
+            lines.append(f"- {m['label']}: commonly considered {'; '.join(m['differentials']['main'])}. "
+                         f"Must-not-miss candidates: {'; '.join(m['differentials']['must_not_miss'])}. Note: {m['model_hint']}")
         lines.append('  Additional review questions (not patient findings): ' + m['review_prompt'])
         if key in UNCOVERED_TESTS:
             lines.append(f"  Not captured by this form (result unknown unless written in notes): {'、'.join(UNCOVERED_TESTS[key])}")

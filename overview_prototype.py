@@ -28,16 +28,12 @@ def case_overview(case):
     result = h('\n'.join(lines))
     return result if len(result) <= 1900 else result[:1800] + '\n…摘要過長，請點「查看摘要」確認完整資料。'
 
-AGE_DECADES = [(lo, lo + 9, f'{lo}–{lo + 9} 歲') for lo in range(0, 100, 10)] + [(100, 120, '100 歲以上')]
-
 class BasicsPanel(discord.ui.View):
-    """年齡：兩層下拉（區間 → 歲數），保留手動輸入；接著選性別。"""
+    """年齡以表單手動輸入，性別以選單選擇。"""
     def __init__(self, controller):
         super().__init__(timeout=1800)
         self.controller = controller
         self.message = None
-        self.decade = None
-        self.age_selects = []
         self.sex_select = discord.ui.Select(placeholder='選擇性別（病史記錄）', row=3, options=[
             discord.SelectOption(label=value, value=value) for value in ('男性', '女性')])
         async def choose_sex(interaction):
@@ -49,41 +45,7 @@ class BasicsPanel(discord.ui.View):
         self.add_item(self.sex_select)
         self.rebuild()
 
-    def current_age(self):
-        record = self.controller.case.measurements.get('age')
-        return int(record['value']) if record and float(record['value']).is_integer() else None
-
     def rebuild(self):
-        for item in self.age_selects:
-            self.remove_item(item)
-        self.age_selects = []
-        age = self.current_age()
-        if self.decade is None and age is not None:
-            self.decade = next((i for i, (lo, hi, _) in enumerate(AGE_DECADES) if lo <= age <= hi), None)
-        decade = discord.ui.Select(placeholder='① 選年齡區間', row=0, options=[
-            discord.SelectOption(label=label, value=str(i), default=i == self.decade)
-            for i, (_, _, label) in enumerate(AGE_DECADES)])
-        async def choose_decade(interaction):
-            self.decade = int(decade.values[0])
-            self.rebuild()
-            await interaction.response.edit_message(content=self.heading(), view=self)
-        decade.callback = choose_decade
-        if self.decade is None:
-            exact = discord.ui.Select(placeholder='② 先選區間，再選歲數', row=1, disabled=True,
-                                      options=[discord.SelectOption(label='請先選區間', value='none')])
-        else:
-            lo, hi, _ = AGE_DECADES[self.decade]
-            exact = discord.ui.Select(placeholder='② 選歲數', row=1, options=[
-                discord.SelectOption(label=f'{n} 歲', value=str(n), default=n == age) for n in range(lo, hi + 1)])
-            async def choose_age(interaction):
-                self.controller.case.set_measurements({'age': exact.values[0]})
-                self.rebuild()
-                await interaction.response.edit_message(content=self.heading(), view=self)
-                await self.controller.after_case_change(interaction)
-            exact.callback = choose_age
-        for item in (decade, exact):
-            self.age_selects.append(item)
-            self.add_item(item)
         sex = self.controller.case.demographics.get('sex')
         for option in self.sex_select.options:
             option.default = option.value == sex
@@ -103,10 +65,9 @@ class BasicsPanel(discord.ui.View):
         return h('【基本資料與主訴｜虛構案例】\n'
                 f"主訴：{chosen}\n"
                 f"年齡：{show('age')}｜性別：{case.demographics.get('sex', '未選')}\n"
-                '先選年齡區間再選歲數（或手動輸入），再選性別；空白為未知。')
+                '點「手動輸入年齡」輸入歲數，再選性別；空白為未知。')
 
     async def refresh_message(self, interaction):
-        self.decade = None
         self.rebuild()
         if self.message:
             await self.message.edit(content=self.heading(), view=self)
@@ -631,19 +592,27 @@ class ComplaintPicker(_OwnerView):
         self.controller = controller
         self.message = None
         self.category = None
+        self.page = 0
         self.rebuild()
+
+    def category_keys(self):
+        case = self.controller.case
+        legacy = {parent for _, parent, _ in cm.SPLIT_VARIANTS.values()}
+        return [k for k in cm.COMPLAINT_ORDER if cm.in_category(k, self.category)
+                and (k not in legacy or k in case.complaints or case.answered(k))]
 
     def rebuild(self):
         self.clear_items()
         case = self.controller.case
         if self.category is None and case.complaints:
             self.category = cm.COMPLAINTS[case.complaints[-1]]['category']
-        counts = {c: sum(cm.COMPLAINTS[k]['category'] == c for k in case.complaints) for c in cm.CATEGORIES}
+        counts = {c: sum(cm.in_category(k, c) for k in case.complaints) for c in cm.CATEGORIES}
         category = discord.ui.Select(placeholder='① 選分類', row=0, options=[
             discord.SelectOption(label=c + (f'｜已選 {counts[c]}' if counts[c] else ''), value=c, default=c == self.category)
             for c in cm.CATEGORIES])
         async def choose_category(interaction):
             self.category = category.values[0]
+            self.page = 0
             self.rebuild()
             await interaction.response.edit_message(content=self.heading(), view=self)
         category.callback = choose_category
@@ -652,7 +621,10 @@ class ComplaintPicker(_OwnerView):
             self.add_item(discord.ui.Select(placeholder='② 先選分類，再勾主訴', row=1, disabled=True,
                                             options=[discord.SelectOption(label='請先選分類', value='none')]))
         else:
-            keys = [k for k in cm.COMPLAINT_ORDER if cm.COMPLAINTS[k]['category'] == self.category]
+            all_keys = self.category_keys()
+            pages = (len(all_keys) + 24) // 25
+            self.page = min(self.page, pages - 1)
+            keys = all_keys[self.page * 25:(self.page + 1) * 25]
             menu = discord.ui.Select(placeholder=f'② 勾選{self.category}主訴（可複選）', row=1, min_values=0, max_values=len(keys),
                                      options=[discord.SelectOption(label=cm.COMPLAINTS[k]['label'], value=k, default=k in case.complaints)
                                               for k in keys])
@@ -662,11 +634,23 @@ class ComplaintPicker(_OwnerView):
                 await self.apply(interaction, kept + [k for k in keys if k in chosen and k not in kept])
             menu.callback = choose
             self.add_item(menu)
-        related = [r for k in case.complaints for r in cm.COMPLAINTS[k]['related_complaints'] if r not in case.complaints]
+            if pages > 1:
+                for label, offset, disabled in (('◀ 上一頁', -1, self.page == 0), ('下一頁 ▶', 1, self.page == pages - 1)):
+                    nav = discord.ui.Button(label=label, disabled=disabled, row=3)
+                    async def go(interaction, offset=offset):
+                        self.page += offset
+                        self.rebuild()
+                        await interaction.response.edit_message(content=self.heading(), view=self)
+                    nav.callback = go
+                    self.add_item(nav)
+        legacy = {parent for _, parent, _ in cm.SPLIT_VARIANTS.values()}
+        related = [r for k in case.complaints for r in cm.COMPLAINTS[k]['related_complaints']
+                   if r not in case.complaints and r not in legacy]
         for key in list(dict.fromkeys(related))[:5]:
             button = discord.ui.Button(label='＋' + cm.COMPLAINTS[key]['label'], style=discord.ButtonStyle.secondary, row=2)
             async def add(interaction, key=key):
                 self.category = cm.COMPLAINTS[key]['category']
+                self.page = 0
                 await self.apply(interaction, case.complaints + [key])
             button.callback = add
             self.add_item(button)
@@ -684,12 +668,16 @@ class ComplaintPicker(_OwnerView):
         chosen = '、'.join(cm.COMPLAINTS[k]['label'] for k in case.complaints) or '未選'
         lines = [f'【主訴】已選：{chosen}',
                  '先選分類再勾主訴，可跨分類複選；取消主訴不刪除已填答案，重新勾回即恢復。']
+        if self.category:
+            count = len(self.category_keys())
+            pages = (count + 24) // 25
+            if pages > 1:
+                lines.append(f'{self.category}：第 {self.page + 1}/{pages} 頁；其他頁已選項目會保留。')
         hidden = [cm.COMPLAINTS[k]['label'] for k in cm.COMPLAINT_ORDER if k not in case.complaints and case.answered(k)]
         if hidden:
             lines.append('已取消但保留答案（不列入摘要）：' + '、'.join(hidden))
         if case.complaints:
             lines.append('灰色「＋」按鈕＝常一起評估的主訴，點一下加入。')
-        lines.append('模組內容為草稿，尚未經臨床驗證。')
         return h('\n'.join(lines))
 
 class ComplaintNotesModal(discord.ui.Modal):
@@ -760,9 +748,12 @@ class ComplaintPanel(_OwnerView):
         secs = cm.sections(self.current)
         self.index = min(self.index, len(secs) - 1)
         if len(complaints) > 1:
-            menu = discord.ui.Select(placeholder='切換主訴', options=[
+            current_position = complaints.index(self.current)
+            start = (current_position // 25) * 25
+            visible = complaints[start:start + 25]
+            menu = discord.ui.Select(placeholder='切換主訴' if len(complaints) <= 25 else '切換主訴（可用上一段／下一段換組）', options=[
                 discord.SelectOption(label=cm.COMPLAINTS[k]['label'], value=k, default=k == self.current,
-                                     description=f'已填 {case.answered(k)} 項') for k in complaints])
+                                     description=f'已填 {case.answered(k)} 項') for k in visible])
             async def switch(interaction, menu=menu):
                 self.current, self.index = menu.values[0], 0
                 await self.show(interaction)
@@ -829,7 +820,7 @@ class ComplaintPanel(_OwnerView):
                  '目前：' + (self.answers(s) or '未填（未知）')]
         notes = [f'{label}：{case.values[k]}' for k, label in cm.notes_fields(self.current) if case.values.get(k)]
         lines += notes[:3]
-        lines.append('⚠ 危險徵象（草稿）：' + '、'.join(m['red_flags']))
+        lines.append('⚠ 危險徵象：' + '、'.join(m['red_flags']))
         lines.append('補充重點（可在補充說明記錄）：' + m['review_prompt'])
         lines.append('合併項目選「無」表示各項均已確認無；未逐項確認請保留未知。')
         if self.current in cm.UNCOVERED_TESTS:
@@ -851,7 +842,7 @@ def lab_heading(case):
     lines = ['【抽血與尿液】點組別輸入數值，空白為未驗；Nitrite、Ketone、驗孕點選切換 未驗 → 陽性 → 陰性。']
     suggested = [g for g in LAB_ORDER if any(g in cm.COMPLAINTS[k]['suggested_labs'] for k in case.complaints)]
     if suggested:
-        lines.append('依主訴常用（草稿，依個案選擇）：' + '、'.join(GROUPS[g][0] for g in suggested))
+        lines.append('依主訴常用（依個案選擇）：' + '、'.join(GROUPS[g][0] for g in suggested))
     return h('\n'.join(lines))
 
 async def send_overview(channel, owner, complaints=None):

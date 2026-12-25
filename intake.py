@@ -414,17 +414,26 @@ class Intake:
         lines.append("【Present illness】")
         if not self.complaints:
             lines.append('主訴未選；Present illness 未知')
+        shown_sections, shown_fields = set(), set()
         for complaint in self.complaints:
             lines.append(f"〔{c.COMPLAINTS[complaint]['label']}〕")
+            shared = False
             for s in c.sections(complaint):
-                section(s['key'])
+                if s['key'] in shown_sections:
+                    shared = True
+                else:
+                    section(s['key'])
+                    shown_sections.add(s['key'])
+            if shared:
+                lines.append('共用問診見前述相關主訴。')
             for key, label in c.notes_fields(complaint):
                 if key == 'pain':
                     label = 'Q｜疼痛程度（0–10）'
                 elif key == 'duration':
                     label = '發作時間／病程'
-                if key != 'other':
+                if key != 'other' and key not in shown_fields:
                     value(key, label)
+                    shown_fields.add(key)
         value('other', '其他補充及明確陰性')
         lines.append('【疾病史】')
         for key in ('pmh_chronic', 'pmh_cancer'):

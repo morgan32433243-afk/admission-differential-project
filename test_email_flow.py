@@ -20,7 +20,7 @@ class EmailFlowTest(unittest.TestCase):
 
     def test_body_has_snapshot_model_and_required_warnings(self):
         body = ef.build_message(SNAPSHOT, SECTIONS, 'claude')
-        for term in (SNAPSHOT, 'Pneumonia', '支持：發燒', '待補：影像', '不可遺漏診斷', '虛構案例', '人工審閱', '尚未經臨床驗證', '不代表陰性'):
+        for term in (SNAPSHOT, 'Pneumonia', '支持：發燒', '待補：影像', '不可遺漏診斷', '虛構案例', '不代表陰性'):
             self.assertIn(term, body)
 
     def test_identifier_rejection_covers_summary_and_model(self):

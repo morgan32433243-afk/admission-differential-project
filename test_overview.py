@@ -290,37 +290,25 @@ class OverviewTest(unittest.IsolatedAsyncioTestCase):
         panel.stop(); controller.stop()
         for p in panels: p.stop()
 
-    async def test_age_two_level_select(self):
+    async def test_age_manual_entry(self):
         controller, panels = make_overview(12)
         basics = BasicsPanel(controller)
+        opened = []
         class Response:
-            async def edit_message(self, **kw): pass
+            async def send_modal(self, modal): opened.append(modal)
+            async def defer(self): pass
+            async def send_message(self, *args, **kw): pass
         interaction = SimpleNamespace(user=SimpleNamespace(id=12), response=Response())
-        decade, exact = basics.age_selects
-        self.assertEqual(len(decade.options), 11)
-        self.assertTrue(exact.disabled)
-        self.assertLessEqual(len(basics.children), 25)
-        self.assertEqual(sorted(c.row for c in basics.children), [0, 1, 2, 3])
-        decade._values = ['7']
-        await decade.callback(interaction)
-        decade, exact = basics.age_selects
-        self.assertFalse(exact.disabled)
-        self.assertEqual([o.value for o in exact.options][:2], ['70', '71'])
-        self.assertEqual(len(exact.options), 10)
-        exact._values = ['78']
-        await exact.callback(interaction)
+        self.assertEqual(len([c for c in basics.children if isinstance(c, discord.ui.Select)]), 1)
+        self.assertEqual(basics.sex_select.placeholder, '選擇性別（病史記錄）')
+        await basics.age.callback(interaction)
+        modal = opened[0]
+        modal.inputs['age']._value = '78'
+        await modal.on_submit(interaction)
         self.assertEqual(controller.case.measurements['age']['value'], 78)
         self.assertIn('年齡：78 歲', basics.heading())
-        decade, exact = basics.age_selects
-        self.assertEqual([o.value for o in decade.options if o.default], ['7'])
-        self.assertEqual([o.value for o in exact.options if o.default], ['78'])
-        decade._values = ['10']
-        await decade.callback(interaction)
-        self.assertEqual(len(basics.age_selects[1].options), 21)
-        # 手動輸入後重畫，區間跟著年齡
-        controller.case.set_measurements({'age': '45'})
-        basics.decade = None; basics.rebuild()
-        self.assertEqual([o.value for o in basics.age_selects[0].options if o.default], ['4'])
+        self.assertIn('年齡：78 歲', controller.case.summary())
+        self.assertNotIn('年齡區間', basics.heading())
         basics.stop(); controller.stop()
         for p in panels: p.stop()
 

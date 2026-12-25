@@ -75,6 +75,60 @@ class ComplaintUiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(case.complaints[-1], 'dyspnea')
         self.assertIn('伴隨症狀：咳嗽', case.summary())
 
+    async def test_paged_category_keeps_other_page_selections(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        import complaints as cm
+        expanded = dict(cm.COMPLAINTS)
+        extra = []
+        for i in range(26):
+            key = f'test_page_{i}'
+            item = deepcopy(cm.COMPLAINTS['dyspnea'])
+            item['label'] = f'測試{i}'
+            item['related_complaints'] = []
+            expanded[key] = item
+            extra.append(key)
+        with patch.object(cm, 'COMPLAINTS', expanded), patch.object(cm, 'COMPLAINT_ORDER', list(expanded)):
+            await self.pick('心肺', ['dyspnea'])
+            self.assertEqual(len(self.picker.children[1].options), 25)
+            await button(self.picker, '下一頁 ▶').callback(interaction())
+            second_page = self.picker.children[1]
+            self.assertLessEqual(len(second_page.options), 25)
+            second_page._values = [extra[-1]]
+            await second_page.callback(interaction())
+            self.assertEqual(self.controller.case.complaints, ['dyspnea', extra[-1]])
+            await button(self.picker, '◀ 上一頁').callback(interaction())
+            first_page = self.picker.children[1]
+            first_page._values = []
+            await first_page.callback(interaction())
+            self.assertEqual(self.controller.case.complaints, [extra[-1]])
+
+    async def test_legacy_combined_entry_hidden_unless_in_use(self):
+        case = self.controller.case
+        self.picker.category = '心肺'
+        self.picker.rebuild()
+        self.assertNotIn('cough_hemoptysis', self.picker.category_keys())
+        self.assertIn('cough', self.picker.category_keys())
+        case.set_complaints(['cough_hemoptysis'])
+        case.set_selection('cough_hemoptysis_course', ['急性'])
+        self.assertIn('cough_hemoptysis', self.picker.category_keys())
+        case.set_complaints([])
+        self.assertIn('cough_hemoptysis', self.picker.category_keys())
+
+    async def test_more_than_25_selected_complaints_can_switch_by_navigation(self):
+        case = self.controller.case
+        selected = cm.COMPLAINT_ORDER[:26]
+        case.set_complaints(selected)
+        self.present.current = selected[24]
+        self.present.index = len(cm.sections(selected[24])) - 1
+        self.present.rebuild()
+        self.assertEqual(len(self.present.children[0].options), 25)
+        await button(self.present, '下一段 ▶').callback(interaction())
+        self.assertEqual(self.present.current, selected[25])
+        self.assertEqual(len(self.present.children[0].options), 1)
+        await button(self.present, '◀ 上一段').callback(interaction())
+        self.assertEqual(self.present.current, selected[24])
+
     async def test_panel_pages_and_nav_across_complaints(self):
         case = self.controller.case
         await self.pick('感染與全身', ['fever'])
