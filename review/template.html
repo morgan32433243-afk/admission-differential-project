@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>計分工具規則審閱</title>
+<meta name="claude:search" content="A review checklist, in Traditional Chinese, of the rules that link a diagnosis to a clinical score and carry intake answers into it. The reader marks each rule as agreed or needing a change, adds a note, filters what is left and copies the result. Pink ECG-paper header with a progress count over a plain list.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140b0c);--ink:light-dark(#1a1011,#f7ecec);--soft:light-dark(#6a5355,#c3a9ab);--paper:light-dark(#ffdcd8,#3d171a);--grid:light-dark(#f7b3ad,#5c2529);--line:light-dark(#ecd6d4,#3a2426);--hot:light-dark(#b3122a,#ff8d97);--on:light-dark(#fff,#1a0b0d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans TC','PingFang TC',sans-serif;overflow-x:clip}
+header,main{padding-inline:max(16px,calc((100vw - 860px)/2))}
+header{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--paper);padding-block:36px 28px}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.1;margin:0 0 12px}
+header p{margin:0;max-width:36em}
+#count{font-size:clamp(48px,13vw,84px);font-weight:700;line-height:1;margin:24px 0 10px;font-variant-numeric:tabular-nums}
+#count small{font-size:18px;font-weight:500}
+.bar{height:10px;background:var(--bg);display:flex}.bar i{background:var(--ink);width:0}.bar b{background:var(--hot);width:0}
+#save{font-size:14px;margin-top:10px;min-height:1.6em}
+nav{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+button{font:inherit;min-height:44px;padding:6px 16px;border:1.5px solid var(--ink);background:none;color:inherit;border-radius:6px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.no[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--on)}
+#copy{margin-inline-start:auto}
+h2{font-size:26px;line-height:1.25;margin:44px 0 4px}h2+p{margin:0 0 8px;color:var(--soft)}
+article{border-top:1px solid var(--line);padding:18px 0}
+h3{font-size:18px;line-height:1.4;margin:0 0 4px}article p{margin:0 0 6px;max-width:44em}
+.look{color:var(--hot)}
+.act{display:flex;gap:8px;margin-top:10px}
+textarea{display:block;width:100%;margin-top:10px;min-height:76px;font:inherit;padding:10px;background:var(--bg);color:inherit;border:1.5px solid var(--hot);border-radius:6px}
+[hidden]{display:none!important}footer{padding:32px 0 64px;color:var(--soft)}
+</style></head><body>
+<header><h1>計分工具規則審閱</h1>
+<p>這些規則決定鑑別診斷後推薦哪個分數、帶入哪些資料。內容是草稿，還沒有臨床驗證。請逐項按「同意」或「要改」。</p>
+<div id="count">0<small> 項已看</small></div><div class="bar"><i id="ok"></i><b id="no"></b></div>
+<div id="save" role="status">正在讀取先前的標記…</div></header>
+<main><nav aria-label="篩選"><button id="f-all" aria-pressed="true">全部</button><button id="f-left" aria-pressed="false">還沒看</button><button id="f-no" aria-pressed="false">要改</button><button id="copy">複製結果</button></nav>
+<div id="list"></div><p id="none" hidden>這個分類目前沒有項目。</p>
+<footer>請只寫規則意見，不要輸入病人資料。</footer></main>
+<script>{
+const data=/*DATA*/,items=data.flatMap(s=>s.items),marks={},timers={},queue={},$=i=>document.getElementById(i);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let db=null,filter='all';
+$('list').innerHTML=data.map(s=>`<section><h2>${esc(s.title)}</h2><p>${esc(s.lead)}</p>${s.items.map(i=>`<article id="${i.id}"><h3>${esc(i.name)}</h3><p>${esc(i.rule)}</p>${i.look?`<p class="look">請留意：${esc(i.look)}</p>`:''}<div class="act"><button class="yes" aria-pressed="false">同意</button><button class="no" aria-pressed="false">要改</button></div><textarea id="n-${i.id}" aria-label="要怎麼改" placeholder="要怎麼改？" maxlength="1000" hidden></textarea></article>`).join('')}</section>`).join('');
+const say=t=>$('save').textContent=t;
+function paint(id){const a=$(id),m=marks[id]||{},n=$('n-'+id);a.querySelector('.yes').setAttribute('aria-pressed',m.state==='ok');a.querySelector('.no').setAttribute('aria-pressed',m.state==='change');n.hidden=m.state!=='change';if(document.activeElement!==n)n.value=m.note||''}
+function total(){const ok=items.filter(i=>marks[i.id]?.state==='ok').length,no=items.filter(i=>marks[i.id]?.state==='change').length;$('count').innerHTML=`${ok+no}<small> / ${items.length} 項已看，${no} 項要改</small>`;$('ok').style.width=ok/items.length*100+'%';$('no').style.width=no/items.length*100+'%'}
+function sift(){let any=false;for(const s of document.querySelectorAll('section')){let show=false;for(const a of s.querySelectorAll('article')){const st=marks[a.id]?.state;a.hidden=!(filter==='all'||filter==='left'&&!st||filter==='no'&&st==='change');if(!a.hidden)show=any=true}s.hidden=!show}$('none').hidden=any}
+function save(id){if(!db){say('目前無法儲存，請在完成後按「複製結果」。');return}
+  say('儲存中…');const m={state:marks[id]?.state||'',note:marks[id]?.note||''};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.doc('marks/'+id).set(m)).then(()=>say('已儲存')).catch(()=>say('有一項沒有存到，請再按一次，或用「複製結果」。'))}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('article').id,v=b.className==='yes'?'ok':'change',m=marks[id]||{};marks[id]={note:m.note||'',state:m.state===v?'':v};paint(id);total();if(marks[id].state==='change')$('n-'+id).focus();save(id)});
+$('list').addEventListener('input',e=>{const id=e.target.id.slice(2);marks[id]={...marks[id],note:e.target.value};clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id),700)});
+for(const f of['all','left','no'])$('f-'+f).onclick=()=>{filter=f;for(const g of['all','left','no'])$('f-'+g).setAttribute('aria-pressed',g===f);sift()};
+$('copy').onclick=async()=>{const t=items.map(i=>{const m=marks[i.id]||{};return `${m.state==='ok'?'同意':m.state==='change'?'要改':'未看'}｜${i.id}｜${i.name}${m.state==='change'&&m.note?'｜'+m.note:''}`}).join('\n');try{await navigator.clipboard.writeText(t);say('已複製全部結果')}catch{say('無法複製，請再試一次。')}};
+total();
+(async()=>{let slow=setTimeout(()=>say('讀取較久，先前的標記還沒出現，請稍等再開始。'),10000);
+try{const d=await window.claude?.use('db');if(!d){clearTimeout(slow);say('目前無法儲存，請在完成後按「複製結果」。');return}
+const r=await d.collection('marks').limit(1000).get();clearTimeout(slow);db=d;const mine=Object.keys(marks);
+for(const s of r.docs)if(!marks[s.id]&&$(s.id)){marks[s.id]={...s.data()};paint(s.id)}
+total();sift();say('標記會自動儲存，可以分次完成。');mine.forEach(save)
+}catch{clearTimeout(slow);say('讀取失敗，請重新開啟頁面。')}})();
+}</script></body></html>

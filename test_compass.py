@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-import compass, compass_ui, complaints, email_flow
+import compass, compass_catalogue as catalogue, compass_ui, complaints, email_flow
 from discord_prototype import IntakeView
 from intake import Intake
 
@@ -37,7 +37,7 @@ class Recommend(unittest.TestCase):
     def test_expected_names(self):
         for name, expected in {
             'Acute pulmonary embolism': ['wells_pe', 'perc'], 'Suspected PE': ['wells_pe', 'perc'],
-            'Community-acquired pneumonia': ['cap', 'psi'], 'Community-acquired pneumonia requiring hospitalization': ['cap', 'psi'],
+            'Community-acquired pneumonia': ['psi', 'cap'], 'Community-acquired pneumonia requiring hospitalization': ['psi', 'cap'],
             'Non-ST-elevation myocardial infarction (NSTEMI)': ['heart', 'timi'], 'Acute coronary syndrome (STEMI/NSTEMI)': ['heart', 'timi'],
             'Unstable angina': ['heart', 'timi'], 'Upper gastrointestinal bleeding': ['ugib'], 'Peptic ulcer bleeding': ['ugib'],
             'Bleeding duodenal ulcer': ['ugib'], 'Esophageal variceal hemorrhage': ['ugib'], 'Esophageal varices with bleeding': ['ugib'],
@@ -183,9 +183,9 @@ class Screens(unittest.IsolatedAsyncioTestCase):
         return next(i for i in view.children if text in (getattr(i, 'label', '') or ''))
 
     async def test_every_form_fits_discord(self):
-        s = await self.session(); self.assertEqual(list(s.tools), list(compass.TOOLS))
+        s = await self.session(); self.assertEqual(list(s.tools)[:8], list(compass.TOOLS))
         self.assertLess(len(compass_ui.ToolList(s).heading()), 2000)
-        for key in s.tools:
+        for key in compass.TOOLS:
             form = compass_ui.ToolForm(s, key); rows = form.to_components()
             self.assertLessEqual(len(rows), 5, key); self.assertTrue(all(len(r['components']) <= 5 for r in rows))
             self.assertIn('抽血要修改請回問診', form.heading(), key + ' heading truncated')
@@ -214,11 +214,102 @@ class Screens(unittest.IsolatedAsyncioTestCase):
     async def test_offer(self):
         s = await self.session(); i = self.click()
         await compass_ui.offer(i, s.controller, s.snapshot, self.sections, 'claude'); self.assertIn('BISAP', i.followup.send.call_args.args[0])
-        i = self.click(); await compass_ui.offer(i, s.controller, s.snapshot, {'main_differential': [dx('Gout')], 'must_not_miss': []}, 'claude')
-        i.followup.send.assert_not_called()
+        i = self.click(); await compass_ui.offer(i, s.controller, s.snapshot, {'main_differential': [dx('Costochondritis')], 'must_not_miss': []}, 'claude')
+        self.assertIn('沒有對應', i.followup.send.call_args.args[0])
+        with patch('compass_catalogue.load', side_effect=compass.CompassError), self.assertLogs('compass_ui'):
+            self.assertEqual(len((await self.session()).all), 8)  # the hand-made forms still open
         with patch('compass_ui.Session', side_effect=RuntimeError), self.assertLogs('compass_ui'):
             i = self.click(); await compass_ui.offer(i, s.controller, s.snapshot, self.sections, 'claude')
         self.assertIn('不受影響', i.followup.send.call_args.args[0])
+
+
+    async def test_all_forms_and_menus_fit_discord(self):
+        s = await self.session(); self.assertGreaterEqual(len(s.all), 161)
+        menu = compass_ui.ToolList(s); self.assertLessEqual(len(menu.heading()), 2000)
+        for view in [menu] + [compass_ui.Browser(s, g) for g in catalogue.GROUPS]:
+            for row in view.to_components():
+                for c in row['components']: self.assertLessEqual(len(c.get('options', [])), 25)
+        self.assertEqual(sum(g in catalogue.GROUPS for g, _ in s.all.values()), len(s.all) - 1)  # bisap: from the differential only
+        for key in set(s.all) - set(compass.TOOLS):
+            form = s.form(key); seen = []
+            for n in range(len(form.pages())):
+                form.page = n; form.rebuild(); rows = form.to_components()
+                self.assertLessEqual(len(form.heading()), 2000, key); self.assertLessEqual(len(rows), 5, key)
+                for r in rows:
+                    self.assertLessEqual(len(r['components']), 5, key)
+                    for c in r['components']:
+                        for o in c.get('options', []): self.assertTrue(o['value'] and len(o['value']) <= 100 and len(o['label']) <= 100)
+                for kind, fields in form.pages()[n]:
+                    seen += fields
+                    if kind == 'num': compass_ui.NumberModal(form, fields)
+            self.assertCountEqual([f.key for f in seen], [f.key for f in s.tool(key).fields], key)
+
+    async def test_generic_form_flow(self):
+        s = await self.session(); form = s.form('abcd2'); i = self.click()
+        await next(b for b in form.children if (getattr(b, 'label', '') or '').startswith('❔')).callback(i)
+        self.assertIn('✅', ' '.join(getattr(b, 'label', '') or '' for b in form.children))
+        await self.button(form, '計算').callback(self.click()); self.assertIn('ABCD', s.results['abcd2']); self.assertIn('自行選用', s.results['abcd2'])
+        s.controller.case.set_measurements({'bun': '10'}); i = self.click()
+        await self.button(form, '計算').callback(i); self.assertEqual(i.response.send_message.call_args.args[0], compass_ui.STALE)
+
+
+class Catalogue(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = catalogue.load()
+
+    def names(self, *items):
+        return set(catalogue.recommend({'main_differential': list(items), 'must_not_miss': []}, self.tools))
+
+    def test_every_example_gives_the_same_result_as_the_site(self):
+        script = """import {registerHooks} from 'node:module';import fs from 'node:fs';const D=process.argv[1],G=globalThis.G=[];
+registerHooks({load:(u,c,n)=>u===D+'calculator-ui.mjs'?{format:'module',shortCircuit:true,source:'export const mountCalculators=g=>globalThis.G.push(g)'}:n(u,c)});
+globalThis.document={querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null};
+for(const f of fs.readdirSync(new URL(D)))if(f.endsWith('-ui.mjs')&&f!=='calculator-ui.mjs')await import(D+f);
+console.log(JSON.stringify(G.flatMap(g=>g.configs.map(c=>{const e={};for(const f of c.fields){const v=c.example[f.key];if(f.checkbox){if(v===true||v==='yes')e[f.key]='yes'}else e[f.key]=v===undefined?'':String(v)}
+return [c.id,c.example,g.calculate(c.id,e).steps]}))))"""
+        out = subprocess.run(['node', '--input-type=module', '-e', script, (compass.COMPASS / 'dist').as_uri() + '/'], text=True, capture_output=True, check=True).stdout
+        rows = json.loads(out); self.assertGreaterEqual(len(rows), 161)
+        for key, example, steps in rows:
+            if key in catalogue.CUSTOM: continue  # hand-made forms: checked by hand in Calculate
+            with self.subTest(key):
+                d = compass.Draft(self.tools[key][1], case('fever'), [])
+                for f in d.tool.fields:
+                    v = example.get(f.key)
+                    if v in (None, '', False) and v != 0: continue
+                    if f.kind == 'num': d.number(f.key, str(v))
+                    elif f.kind == 'choice': d.choose(f.key, str(v))
+                    else: d._set(f.key, 'yes' if v is True else v)
+                if d.values.get('age', 18) < 18: continue
+                report = d.calculate()
+                for step in steps: self.assertIn(f"▸ {step['title']}：{step['value']}", report)
+
+    def test_only_identical_items_are_prefilled(self):
+        self.assertEqual(sorted({k[0] for k in catalogue.SAME if re.search('治療前|糞便|尿 |肋膜液|腹水|最高|最低|初始|到院|入院|核心|正常|前次', k[0])}), [])
+        c = case('fever', age=70, temperature=39, sodium=120, creatinine=2, albumin=3, wbc=12, hr=100, ph=7.2, hco3=10); c.set_sex('女性')
+        def got(key): return compass.Draft(self.tools[key][1], c, []).values
+        self.assertEqual(got('stoolgap'), {}); self.assertNotIn('temp', got('myxedema')); self.assertEqual(got('sodium').get('na') or 120, 120)
+        self.assertNotIn(3, got('lille').values()); self.assertIn('female', got('renal').values()); self.assertIn(2, got('renal').values())
+        self.assertFalse({7.2, 10} & set(got('abg').values()))  # arterial or venous not recorded
+
+    def test_rules(self):
+        known = {k for r in catalogue.MORE for k in r[2]}; self.assertLessEqual(known, set(self.tools))
+        for name, expected in {'Hyponatremia': {'sodium'}, 'Acute cholangitis': {'cholangitis'}, 'Sepsis due to urinary tract infection': {'sepsis', 'sofa'},
+                               'Atrial fibrillation with rapid ventricular response': {'af', 'bled', 'af-decision'}, 'Diabetic ketoacidosis': {'crisis', 'resolution'},
+                               'Acute kidney injury': {'aki', 'akipath', 'fraction'}, 'Alcoholic hepatitis': {'maddrey', 'meld'}, 'Gout': {'gout'},
+                               'Hypoxemic respiratory failure': {'oxygen', 'aagradient'}, 'Decompensated cirrhosis precipitated by sepsis': {'child', 'meld'}}.items():
+            with self.subTest(name): self.assertEqual(self.names(dx(name)), expected)
+        for name in ('Primary sclerosing cholangitis', 'Septic arthritis', 'Leukemia', 'Costochondritis', 'Lupus anticoagulant', 'Asepsis', 'Hypopituitarism'):
+            with self.subTest(name): self.assertEqual(self.names(dx(name)), set())
+
+    def test_confirmed(self):
+        self.assertEqual(self.names(dx('Pulmonary embolism')), {'wells_pe', 'perc'})
+        self.assertEqual(self.names(dx('Pulmonary embolism', 'confirmed')), {'pesi', 'spesi'})
+        self.assertEqual(self.names(dx('Deep vein thrombosis', 'confirmed'), dx('DVT')), set())
+
+    def test_search(self):
+        self.assertIn('sodium', catalogue.search('低血鈉', self.tools)); self.assertEqual(catalogue.search('grace', self.tools)[0], 'grace')
+        self.assertEqual(catalogue.search('zzz', self.tools), []); self.assertEqual(catalogue.search(' ', self.tools), [])
 
 
 class Mail(unittest.TestCase):

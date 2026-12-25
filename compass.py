@@ -125,10 +125,11 @@ class Field:
     key: str
     short: str            # 按鈕文字
     label: str            # 完整題目
-    kind: str = 'yn'      # yn / num / choice / intake（只能回問診修改）
+    kind: str = 'yn'      # yn / check（只有勾或不勾）/ num / choice / intake（只能回問診修改）
     source: object = nothing
     options: tuple = ()   # choice: (值, 文字)
     limits: tuple = ()    # num: (最小, 最大)
+    unit: str = ''
 
 
 def given(key, label, source):
@@ -147,7 +148,7 @@ BUN = given('bun', 'BUN', measured('bun'))
 UNSTABLE = Field('unstable', '不穩定', '血流動力學不穩定', source=finding('血流動力不穩'))
 HEMOPTYSIS = Field('hemoptysis', '咳血', '咳血', source=finding('咳血', present=('hemoptysis',)))
 VTE = Field('history', '曾 DVT/PE', '曾有 DVT／PE')
-MENTAL = Field('mental', '意識改變', '意識改變', source=finding('意識改變'))
+MENTAL = Field('mental', '意識改變', '意識改變（本次新發；失去定向感、嗜睡、昏迷）', source=seen('請確認不是原本就有', '意識改變'))
 EFFUSION = Field('effusion', '肋膜積液', '影像顯示肋膜積液')
 CAP_GATE = Field('gate', '符合 CAP', '成人、已臨床診斷社區型肺炎，且非院內感染、非免疫低下')
 
@@ -161,6 +162,7 @@ class Tool:
     fields: tuple
     shown: tuple          # 要呈現的結果標題開頭（其餘為逐項計分）
     fixed: dict = field(default_factory=dict)
+    engine: str = ''      # Compass 的工具代號，空白表示與 key 相同
 
 
 TOOLS = {t.key: t for t in (
@@ -174,15 +176,29 @@ TOOLS = {t.key: t for t in (
           Field('cancer', '活動癌症', '癌症治療中、近 6 個月內治療或緩和治療', source=cancer_hint),
           UNSTABLE,
           given('dd', 'D-dimer', measured('ddimer', 1000, '，×1000 換算為 ng/mL FEU'))),
-         ('Wells PE', 'YEARS', '另一流程'), {'ddunit': 'feu'}),
+         ('Wells PE', 'YEARS', '另一流程'), {'ddunit': 'feu'}, 'pe'),
     Tool('perc', 'PERC', '低機率者的排除規則，僅限低臨床機率',
-         (Field('lowrisk', '低機率', '醫師已判斷為低臨床 PE 機率（非懷孕的急診成人）'),
+         (Field('lowrisk', '低機率', '醫師判斷 PE 機率 <15%（例如 Wells <2），且為非懷孕的急診成人'),
           Field('roomair', '室內空氣', 'SpO₂ 是在室內空氣下測量')),
          (AGE, HR, SBP, SPO2, UNSTABLE,
           Field('leg', '單側腿腫', '單側腿腫', source=finding('單側腫脹')), HEMOPTYSIS,
           Field('trauma', '手術/外傷', '近 4 週需住院的手術或外傷', source=seen('請確認時間', '近期手術', '近期手術或長途旅行')),
           VTE, Field('estrogen', '雌激素', '使用外源性雌激素', source=seen('請確認是否為雌激素', '荷爾蒙使用'))),
          ('PERC',)),
+    Tool('psi', 'PSI（PORT）', '肺炎預後分級，ATS/IDSA 優先於 CURB-65；不單獨決定住院', (CAP_GATE,),
+         (AGE, SEX, RR, SBP, TEMP, HR, BUN, given('na', 'Na', measured('sodium')), given('glucose', 'Glucose', measured('glucose')),
+          given('hct', 'Hct', measured('hct')), SPO2,
+          Field('nursing', '護理之家', '護理之家住民', source=nursing_home),
+          Field('neoplastic', '惡性腫瘤', '惡性腫瘤（目前活動性或一年內診斷，皮膚基底／鱗狀細胞癌除外）', source=cancer_hint),
+          Field('liver', '肝病', '肝硬化或其他慢性肝病（含慢性活動性肝炎）', source=disease('肝硬化', hint_only=('B型肝炎', 'C型肝炎', '肝癌'))),
+          Field('chf', '心衰竭', '充血性心衰竭', source=disease('心衰竭')),
+          Field('cvd', '腦血管病', '腦血管疾病（中風或 TIA）', source=disease('中風')),
+          Field('renal', '腎臟病', '慢性腎臟病', source=disease('慢性腎病', '透析')),
+          MENTAL, EFFUSION,
+          Field('ph', '動脈 pH', '動脈 pH（靜脈血氣勿填）', 'num',
+                lambda case: (None, f"{measured('ph')(case)[1]}，未記錄動脈或靜脈" if measured('ph')(case)[1] else ''), limits=(6.5, 8)),
+          Field('pao2', 'PaO₂', 'PaO₂（mmHg）', 'num', limits=(20, 700))),
+         ('第一步', 'PSI 總分')),
     Tool('cap', 'CURB-65／重症 CAP 條件', '肺炎嚴重度，不是肺炎診斷', (CAP_GATE,),
          (AGE, RR, SBP, DBP, BUN, given('platelets', 'Platelet', measured('platelets')), TEMP,
           Field('confusion', '新發混亂', '新發混亂／定向力異常', source=seen('請確認是否為新發混亂', '意識改變')),
@@ -193,20 +209,6 @@ TOOLS = {t.key: t for t in (
           Field('fluids', '積極輸液', '低血壓需積極輸液'),
           Field('pf', 'P/F', 'P/F ratio（mmHg）', 'num', limits=(20, 700))),
          ('CURB-65', 'ATS')),
-    Tool('psi', 'PSI（PORT）', '肺炎預後分級，不單獨決定住院', (CAP_GATE,),
-         (AGE, SEX, RR, SBP, TEMP, HR, BUN, given('na', 'Na', measured('sodium')), given('glucose', 'Glucose', measured('glucose')),
-          given('hct', 'Hct', measured('hct')), SPO2,
-          Field('nursing', '護理之家', '護理之家住民', source=nursing_home),
-          Field('neoplastic', '惡性腫瘤', '惡性腫瘤（活動性或一年內診斷，皮膚基底／鱗狀細胞癌除外）', source=cancer_hint),
-          Field('liver', '肝病', '肝硬化或其他慢性肝病', source=disease('肝硬化', hint_only=('B型肝炎', 'C型肝炎', '肝癌'))),
-          Field('chf', '心衰竭', '充血性心衰竭', source=disease('心衰竭')),
-          Field('cvd', '腦血管病', '腦血管疾病（中風或 TIA）', source=disease('中風')),
-          Field('renal', '腎臟病', '慢性腎臟病', source=disease('慢性腎病', '透析')),
-          MENTAL, EFFUSION,
-          Field('ph', '動脈 pH', '動脈 pH（靜脈血氣勿填）', 'num',
-                lambda case: (None, f"{measured('ph')(case)[1]}，未記錄動脈或靜脈" if measured('ph')(case)[1] else ''), limits=(6.5, 8)),
-          Field('pao2', 'PaO₂', 'PaO₂（mmHg）', 'num', limits=(20, 700))),
-         ('第一步', 'PSI 總分')),
     Tool('heart', 'HEART', '急診疑似 ACS 的風險分層，不是確診或排除',
          (Field('applicable', '適用', '急診疑似 ACS 胸痛，且非明確 STEMI、非不穩定'),),
          (AGE, given('troponin', 'Troponin', measured('troponin')),
@@ -233,14 +235,14 @@ TOOLS = {t.key: t for t in (
           given('inr', 'INR', measured('inr')),
           Field('melena', '黑便', '黑便', source=finding('黑便', present=('melena',))),
           Field('syncope', '暈厥', '暈厥', source=finding('暈厥', present=('syncope',))),
-          Field('liver', '肝病', '肝病', source=disease('肝硬化', hint_only=('B型肝炎', 'C型肝炎', '肝癌'))),
-          Field('failure', '心衰竭', '心衰竭', source=disease('心衰竭')), MENTAL),
+          Field('liver', '肝病', '已知或有臨床、檢驗證據的急慢性肝病', source=disease('肝硬化', hint_only=('B型肝炎', 'C型肝炎', '肝癌'))),
+          Field('failure', '心衰竭', '已知或有臨床、心臟超音波證據的心衰竭', source=disease('心衰竭')), MENTAL),
          ('Glasgow-Blatchford', 'AIMS65')),
-    Tool('bisap', 'BISAP', '急性胰臟炎預後，不是診斷工具',
+    Tool('bisap', 'BISAP', '急性胰臟炎預後；單靠分數不足以預測重症',
          (Field('gate', '已診斷', '已診斷急性胰臟炎'), Field('within24', '24h 內', '以下資料皆為入院 24 小時內')),
          (AGE, BUN, Field('sirs', 'SIRS ≥2', '已確認 SIRS ≥2 項（體溫、心率、呼吸／PaCO₂、WBC）', source=sirs_hint), EFFUSION,
           Field('gcs', 'GCS', 'GCS（3–15）', 'num', limits=(3, 15))),
-         ('BISAP',)),
+         ('BISAP',), engine='pancreas'),
 )}
 
 # ── 診斷 → 工具 ────────────────────────────────────────────
@@ -279,13 +281,28 @@ def recommend(sections: dict) -> dict:
     return {key: found[key] for key in TOOLS if key in found and key not in blocked}
 
 
+def bridge(request, run=subprocess.run):
+    """One call into Compass. Raises CompassError with a reason the user can read."""
+    try:
+        done = run(['node', str(Path(__file__).with_name('compass_bridge.mjs'))], text=True, capture_output=True, timeout=10,
+                   input=json.dumps(request), env={**os.environ, 'COMPASS_DIST': str(COMPASS / 'dist')})
+    except (OSError, subprocess.TimeoutExpired):
+        raise CompassError('Clinical Compass 沒有回應，未計算。') from None
+    if done.returncode:
+        raise CompassError('Clinical Compass 未計算：' + (done.stderr.strip()[:300] or '未知錯誤'))
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        raise CompassError('Clinical Compass 回傳格式不符，未採用結果。') from None
+
+
 # ── 一次計算 ───────────────────────────────────────────────
 
 class Draft:
     """One tool's answers: prefilled from the intake, then completed by the clinician."""
 
-    def __init__(self, tool_key, case, diagnoses):
-        self.tool, self.diagnoses = TOOLS[tool_key], list(diagnoses)
+    def __init__(self, tool, case, diagnoses):
+        self.tool, self.diagnoses = tool if isinstance(tool, Tool) else TOOLS[tool], list(diagnoses)
         self.values, self.sources, self.hints = {}, {}, {}
         for f in self.tool.gates + self.tool.fields:
             value, note = f.source(case)
@@ -298,10 +315,11 @@ class Draft:
         return next(f for f in self.tool.gates + self.tool.fields if f.key == key)
 
     def cycle(self, key):
-        """未知 → 是 → 否 → 未知"""
-        if self.field(key).kind != 'yn':
+        """未知 → 是 → 否 → 未知；check 只有未勾 ↔ 勾選"""
+        kind = self.field(key).kind
+        if kind not in ('yn', 'check'):
             raise CompassError('此欄不是是非題')
-        self._set(key, {None: 'yes', 'yes': 'no', 'no': None}[self.values.get(key)])
+        self._set(key, {None: 'yes', 'yes': 'no' if kind == 'yn' else None, 'no': None}[self.values.get(key)])
 
     def choose(self, key, value):
         if value is not None and value not in dict(self.field(key).options):
@@ -335,12 +353,12 @@ class Draft:
         value = self.values.get(f.key)
         if value is None:
             return '未知'
-        if f.key == 'sex':
+        if f.kind == 'intake' and f.key == 'sex':
             return {'male': '男性', 'female': '女性'}[value]
-        return YN.get(value) or dict(f.options).get(value) or f'{value:g}'
+        return dict(f.options).get(value) or YN.get(value) or f'{value:.10g}' + (' ' + f.unit if f.unit else '')
 
     def missing(self):
-        return [f.short for f in self.tool.fields if f.key not in self.values]
+        return [f.short for f in self.tool.fields if f.key not in self.values and f.kind != 'check']
 
     def calculate(self, run=subprocess.run):
         unmet = [f.label for f in self.tool.gates if self.values.get(f.key) != 'yes']
@@ -349,26 +367,18 @@ class Draft:
         if self.values.get('age', 18) < 18:
             raise CompassError('這些工具只適用成人，未計算。')
         values = {**self.tool.fixed, **{k: v for k, v in self.values.items() if k != 'gate'}}
+        result = bridge({'tool': self.tool.engine or self.tool.key, 'values': values}, run)
         try:
-            done = run(['node', str(Path(__file__).with_name('compass_bridge.mjs'))], text=True, capture_output=True, timeout=10,
-                       input=json.dumps({'tool': self.tool.key, 'values': values}),
-                       env={**os.environ, 'COMPASS_DIST': str(COMPASS / 'dist')})
-        except (OSError, subprocess.TimeoutExpired):
-            raise CompassError('Clinical Compass 沒有回應，未計算。') from None
-        if done.returncode:
-            raise CompassError('Clinical Compass 未計算：' + (done.stderr.strip()[:200] or '未知錯誤'))
-        try:
-            result = json.loads(done.stdout)
             shown = [s for s in result['steps'] if s['title'].startswith(self.tool.shown)]
-        except (ValueError, KeyError, TypeError):
+        except (KeyError, TypeError):
             shown = []
         if not shown:
             raise CompassError('Clinical Compass 回傳格式不符，未採用結果。')
-        return self.report(shown, result['warnings'])
+        return self.report(shown, result.get('warnings') or [])
 
     def report(self, shown, warnings):
         used = [f'{f.short} {self.text(f)}' for f in self.tool.fields if f.key in self.values]
-        lines = [f'【{self.tool.name}】{self.tool.purpose}', '對應診斷：' + '；'.join(self.diagnoses)]
+        lines = [f'【{self.tool.name}】{self.tool.purpose}', '對應診斷：' + ('；'.join(self.diagnoses) or '自行選用')]
         lines += [f"▸ {s['title']}：{s['value']}" + (f"\n  {s['detail']}" if s['detail'] else '') for s in shown]
         lines += ['採用資料：' + ('、'.join(used) or '無'), '未填（未當作否或正常）：' + ('、'.join(self.missing()) or '無')]
         lines += ['提醒：' + w for w in warnings]
