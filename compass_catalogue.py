@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 import compass
+import compass_history as history
 from compass import Field, Tool, measured
 
 GROUPS = {'cardio-tools': '心臟血管', 'chest-tools': '胸腔與血栓', 'endo-tools': '內分泌與代謝', 'gi-tools': '消化與肝膽',
@@ -19,18 +20,20 @@ CUSTOM = {t.engine or t.key: key for key, t in compass.TOOLS.items() if key != '
 _CELLS = ('×10³/µL', '×10⁹/L')
 SAME = {(label, unit): key for key, labels, units in (
     ('age', ('年齡', '年齡（整歲）'), ('歲',)), ('sbp', ('收縮壓',), ('mmHg',)), ('dbp', ('舒張壓',), ('mmHg',)),
-    ('hr', ('心率',), ('/min',)), ('rr', ('呼吸頻率',), ('/min',)), ('temperature', ('體溫',), ('°C',)),
-    ('spo2', ('SpO₂', '氧飽和度'), ('%',)), ('wbc', ('WBC',), _CELLS), ('platelets', ('血小板',), _CELLS),
+    ('hr', ('心率', '心率（整數）'), ('/min',)), ('rr', ('呼吸頻率',), ('/min',)), ('temperature', ('體溫',), ('°C',)),
+    ('spo2', ('SpO₂', 'SpO₂（整數）', '氧飽和度'), ('%',)), ('wbc', ('WBC',), _CELLS), ('platelets', ('血小板',), _CELLS),
     ('hb', ('Hemoglobin',), ('g/dL',)), ('hct', ('Hematocrit', '血液 Hct'), ('%',)), ('mcv', ('MCV',), ('fL',)),
     ('bun', ('BUN', 'BUN（非urea）', '血液尿素氮 BUN'), ('mg/dL',)),
     ('creatinine', ('Creatinine', 'Serum creatinine', '血清 Creatinine', '血清 creatinine', '目前 Creatinine'), ('mg/dL',)),
     ('albumin', ('Albumin', '血清 Albumin'), ('g/dL',)), ('ast', ('AST',), ('U/L',)), ('alt', ('ALT',), ('U/L',)), ('alp', ('ALP',), ('U/L',)),
     ('ldh', ('LDH', '血清 LDH'), ('U/L',)), ('bilirubin', ('Total bilirubin', '總 Bilirubin', '總Bilirubin'), ('mg/dL',)),
     ('inr', ('INR', 'PT-INR'), ('', '比值')), ('crp', ('CRP',), ('mg/dL',)), ('tsh', ('TSH',), ('mIU/L',)),
-    ('sodium', ('Na', 'Na⁺', '血鈉', '血清 Na', '實測血清 Na', '目前 Na'), ('mmol/L',)),
+    ('bhb', ('直接β-hydroxybutyrate（β-OHB）',), ('mmol/L',)), ('hco3', ('HCO₃⁻',), ('mmol/L',)),
+    ('sodium', ('實測Na（非校正值）', 'Na', 'Na⁺', '血鈉', '血清 Na', '實測血清 Na', '目前 Na'), ('mmol/L',)),
     ('potassium', ('K', '血鉀', '血清 K'), ('mmol/L', 'mEq/L')), ('chloride', ('Cl⁻',), ('mmol/L',)),
-    ('glucose', ('Glucose', '血糖', '血糖 Glucose'), ('mg/dL',))) for label in labels for unit in units}
+    ('glucose', ('Glucose', '血糖', '血糖 Glucose', '血漿葡萄糖'), ('mg/dL',))) for label in labels for unit in units}
 NOTE = '問診'
+LATER = {'resolution', 'lille'}  # 問的是治療後的追蹤值，入院數值不可帶入
 
 # (符合, 排除, 工具, 何時)；何時：''＝都可以，'pre'＝尚未確診，'post'＝已確診
 MORE = (
@@ -55,7 +58,7 @@ MORE = (
     (r'hypocalc|hypomagnes|hypermagnes|hypophosphat|hyperphosphat', None, ('minerals',), ''),
     (r'lower (?:GI|gastro-?intestinal)(?: tract)? (?:bleed|ha?emorrhage)|diverticular (?:bleed|ha?emorrhage)', None, ('oakland',), ''),
     (r'cirrhosis|varice\w* (?:with )?(?:bleed|ha?emorrhage)|hepatorenal|hepatic encephalopathy', None, ('child', 'meld'), ''),
-    (r'ascites|bacterial peritonitis', None, ('ascites', 'runyon'), ''), (r'cholangitis', r'sclerosing|primary biliary|autoimmune', ('cholangitis',), ''),
+    (r'ascites|bacterial peritonitis|decompensated (?:liver )?cirrhosis|hepatic encephalopathy|hepatorenal', None, ('ascites', 'runyon'), ''), (r'cholangitis', r'sclerosing|primary biliary|autoimmune', ('cholangitis',), ''),
     (r'cholecystitis', r'^\W*chronic', ('cholecystitis',), ''), (r'alcohol\w*(?:[- ](?:associated|related))? hepatitis', None, ('maddrey', 'meld'), ''),
     (r'acute liver failure|fulminant hepat', r'on-chronic', ('kcc',), ''),
     (r'drug[- ]induced (?:liver|hepat)|(?-i:\bDILI\b)', None, ('injury', 'rucam'), ''), (r'hepatitis|liver injury', r'alcohol', ('injury',), ''),
@@ -65,7 +68,7 @@ MORE = (
     (r'disseminated intravascular|(?-i:\bDIC\b)', None, ('dic',), ''),
     (r'thrombotic (?:thrombocytopenic|microangiopath)|(?-i:\bTTP\b)', None, ('plasmic',), 'pre'),
     (r'tumou?r lysis', None, ('tls',), ''), (r'(?:multiple|plasma cell) myeloma', r'smou?ldering', ('myeloma',), ''),
-    (r'cytokine release', None, ('crs',), ''), (r'\bsepsis\b|septic shock|urosepsis', None, ('sepsis', 'sofa'), ''),
+    (r'cytokine release', None, ('crs',), ''), (r'\bsepsis\b|septic shock|urosepsis', None, ('news', 'sepsis', 'sofa'), ''),
     (r'endocarditis', r'marantic|nonbacterial', ('duke2023',), ''), (r'neutropeni[ac] (?:fever|sepsis)|febrile neutropenia', None, ('anc', 'mascc', 'fnpath'), ''),
     (r'h[a]?emophagocytic', None, ('hscore',), ''), (r'delirium', None, ('fourat',), ''),
     (r'transient isch|(?-i:\bTIA\b)', None, ('abcd2',), ''),
@@ -93,18 +96,19 @@ def _same(key):
     return source
 
 
-def _field(raw):
+def _field(raw, tool=''):
     key, label = raw['key'], raw['label']
+    known = history.TABLE.get(label, compass.nothing)
     if raw.get('checkbox'):
         return Field(key, label, label, 'check')
     if raw.get('options'):
         options = tuple((v, t) for v, t in raw['options'] if v != '')
         if [v for v, _ in options] == ['yes', 'no'] and [t for _, t in options] == ['是', '否']:
-            return Field(key, label, label)
-        source = compass.sex if '性別' in label and {v for v, _ in options} == {'male', 'female'} else compass.nothing
+            return Field(key, label, label, source=known)
+        source = compass.sex if '性別' in label and {v for v, _ in options} == {'male', 'female'} else known
         return Field(key, label, label, 'choice', source, options)
-    same = SAME.get((label, raw['unit']))
-    return Field(key, label, label, 'num', _same(same) if same else compass.nothing,
+    same = None if tool in LATER else SAME.get((label, raw['unit']))
+    return Field(key, label, label, 'num', _same(same) if same else known,
                  limits=(raw['min'], raw['max']), unit=raw['unit'])
 
 
@@ -115,7 +119,7 @@ def load():
         tools = {}
         for raw in compass.bridge({'list': True}):
             custom = CUSTOM.get(raw['id'])
-            tool = compass.TOOLS[custom] if custom else Tool(raw['id'], raw['title'], raw['desc'], (), tuple(_field(f) for f in raw['fields']), ('',))
+            tool = compass.TOOLS[custom] if custom else Tool(raw['id'], raw['title'], raw['desc'], (), tuple(_field(f, raw['id']) for f in raw['fields']), ('',))
             tools[tool.key] = (raw['group'], tool)
         _cache.update(version=version, tools=tools)
     return _cache['tools']

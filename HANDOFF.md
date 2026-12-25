@@ -6,6 +6,12 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-25 夜（Claude Code）：使用者要求不再區分「主要」與「其他」工具。
+
+- `compass_history.py`：病史、症狀、用藥的共用對照，以 Compass 題目全名為鍵，同一題在所有工具採同一規則。`FILL` 意思相同才帶入「是」；`HINT` 只提示。未勾選＝未知；菸酒預設 denied 不當成「否」；意識改變一律由醫師確認。8 組原有表單仍用 `compass.py` 內的專用設定，因多了適用條件確認。
+- 追蹤值工具（高血糖危象緩解、Lille）不帶入入院數值。敗血症加推 NEWS2 並排第一，失代償肝硬化加推腹水工具。
+- 指引只看搜尋摘要，見 `COMPASS_REVIEW.md`。尚未在 iPhone 實測。
+
 2026-12-25 19 時前後（Claude Code）：使用者在 iPhone 開「低血鈉與滲透壓」時 Discord 顯示未回應。原因是 Compass 選單自有 `unknown` 值，與表單的空白選項撞名（HTTP 400，影響 5 個工具）；空白值改為 `__blank__`，並新增依 Discord 限制檢查所有表單的測試。修正後待 iPhone 複測。
 
 2026-12-25 夜（Claude Code，使用者同意後提交至 main 並重啟上線）：使用者要求接入全部工具，並授權由 Claude 依指引決定規則。

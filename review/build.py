@@ -59,6 +59,13 @@ def tool_items():
         yield ('k-' + t.key, t.name, t.purpose + '。計算前要確認：' + '；'.join(g.label for g in t.gates) + '。' +
                ('只能由你填：' + '、'.join(fields) + '。' if fields else ''), '')
 
+def history_items():
+    import compass_history as h
+    where = {}
+    for _, tool in catalogue.load().values():
+        for f in tool.fields: where.setdefault(f.label, []).append(tool.name)
+    return [(title, [f"{label}（{'、'.join(where.get(label, []))}）" for label in table]) for title, table in (('直接帶入「是」', h.FILL), ('只提示，由醫師回答', h.HINT))]
+
 def more_items():
     when = {'': '', 'pre': '（尚未確診時）', 'post': '（已確診時）'}
     names = catalogue.load()
@@ -72,6 +79,9 @@ SOURCES = '''## 依據
 - ACS：2025 ACC/AHA ACS 指引（GRACE、TIMI 用於風險分層，不作診斷）— https://www.ahajournals.org/doi/10.1161/CIR.0000000000001309
 - 上消化道出血：ACG 2021 指引，肝病與心衰竭定義 — https://www.darmzentrum-bern.ch/fileadmin/darmzentrum/Education/Bible_Class/2022/upper_GI_bleeding/ACG_-_Upper_GI_Bleed_2021.pdf
 - 急性胰臟炎：ACG 2024 指引摘要 — https://www.guidelinecentral.com/guideline/12896/
+- 敗血症：2026 SSC 指引，篩檢用 NEWS、NEWS2、MEWS 或 SIRS，優於單用 qSOFA，故 NEWS2 排第一 — https://link.springer.com/article/10.1007/s00134-026-08361-1 （只看摘要）
+- 肝硬化腹水：AASLD 2021、EASL 2018，因腹水或併發症住院應做診斷性腹水穿刺，故失代償時加推腹水工具（只看摘要）
+- DKA／HHS：2024 ADA/EASD 共識；低血鈉：2014 歐洲指引，未找到新版；AKI：KDIGO 2012，2026 版仍為草案；心房顫動：2024 ESC（均只看摘要，工具未變更）
 - 其他診斷的對照只依 Compass 工具本身的用途配對，未逐一查證指引。
 '''
 
@@ -92,6 +102,8 @@ def main(url=''):
     if url: lines += [f'線上勾選頁（私人）：{url}', '']
     for t, l, items in SECTIONS:
         lines += [f'## {t}', '', l, ''] + [f"- **{n}**（`{i}`）：{r}" + (f' 請留意：{k}' if k else '') for i, n, r, k in items] + ['']
+    lines += ['## 病史、症狀與用藥的共用對照', '', '`compass_history.py`：同一題目在所有工具採同一規則。未勾選不當成「否」；菸酒預設 denied 也不當成「否」。', '']
+    for t, rows in history_items(): lines += [f'### {t}', ''] + ['- ' + r for r in rows] + ['']
     lines += ['## 其他診斷的建議工具', ''] + ['- ' + i for i in more_items()] + ['', SOURCES]
     (ROOT / 'COMPASS_REVIEW.md').write_text('\n'.join(lines), encoding='utf-8')
     print(len(ids), 'items', (here / 'index.html').stat().st_size, 'bytes')

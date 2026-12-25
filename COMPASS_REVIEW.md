@@ -75,6 +75,120 @@
 - **資料一改就要重算**（`g-stale`）：收案資料改變後，工具和寄信都會被擋下，要重新產生鑑別。
 - **計算結果另寄一封信**（`g-mail`）：按「寄送計算結果」才寄，主旨同為 new pa，內容相同不重寄。
 
+## 病史、症狀與用藥的共用對照
+
+`compass_history.py`：同一題目在所有工具採同一規則。未勾選不當成「否」；菸酒預設 denied 也不當成「否」。
+
+### 直接帶入「是」
+
+- 糖尿病（AF · 栓塞風險、初級預防 · PREVENT、初級預防 · ASCVD PCE、初級預防 · SCORE2／OP、PFO相關中風 · RoPE／PASCAL）
+- 已知糖尿病（TIA · ABCD²）
+- 已知糖尿病史（DKA／HHS 條件）
+- 高血壓病史／接受治療（AF · 栓塞風險）
+- 高血壓病史（PFO相關中風 · RoPE／PASCAL）
+- 心衰竭（QT · Tisdale）
+- 慢性心衰竭（確診 PE · PESI／ESC 風險）
+- 心衰竭病史（術前 · RCRI）
+- 臨床心衰竭／左室功能障礙（AF · 栓塞風險）
+- 心衰竭或呼吸衰竭（住院VTE · Padua）
+- 心衰竭或慢性肺病（確診 PE · sPESI）
+- 有 COPD（MASCC、CISNE）
+- 慢性肺病（確診 PE · PESI／ESC 風險）
+- 有心衰、肝硬化或明顯鬱血？（AKI · 病因評估）
+- 中風病史（HAS-BLED）
+- 曾中風／TIA（PFO相關中風 · RoPE／PASCAL）
+- 中風／TIA病史（術前 · RCRI）
+- 既往中風／TIA／動脈栓塞（AF · 栓塞風險）
+- 已知腎功能受損（貧血與造血反應）
+- 目前透析（AF · DOAC劑量條件）
+- 腎異常：透析、腎移植或Cr≥200 µmol/L（約2.26 mg/dL）（HAS-BLED）
+- 有 AKI／明顯腎功能不全？（高／低血鉀 · 尿鉀比值）
+- 肝硬化（消化道出血 · ABC）
+- 肝異常：肝硬化，或bilirubin>2×ULN且AST／ALT／ALP>3×ULN（HAS-BLED）
+- ESC 2024 VA血管疾病：冠心病（如MI、心絞痛、重建或影像顯著CAD）或周邊血管疾病／複雜主動脈斑塊（AF · 栓塞風險）
+- 心臟病史（如CAD、瓣膜病、心肌病、心衰竭、已知心律不整／裝置）（暈厥 · CSRS）
+- 冠狀動脈支架／CABG史（術前 · 心血管流程）
+- 陣發或持續性AF（H₂FPEF）
+- 癌症（確診 PE · PESI／ESC 風險）
+- 癌症病史（確診 PE · sPESI）
+- 目前吸菸（初級預防 · PREVENT、初級預防 · ASCVD PCE、初級預防 · SCORE2／OP、PFO相關中風 · RoPE／PASCAL）
+- 目前或曾經吸菸（肺結節 · Mayo Clinic）
+- 使用statin（初級預防 · PREVENT）
+- Statin（術前 · PCI時序與用藥）
+- 近期使用利尿劑？（AKI · 病因評估、低血鈉與滲透壓、高／低血鉀 · 尿鉀比值）
+- 抗血小板或NSAID使用（HAS-BLED）
+- 有任何途徑類固醇使用／近期減量史（腎上腺功能）
+- 有外源性類固醇暴露（含吸入、外用、注射）（Cushing · 篩檢結果核對）
+- 正在接受荷爾蒙治療（住院VTE · Padua）
+- 女性（傳統VASc模型性別項）（AF · 栓塞風險）
+- 咳血（Wells PE／YEARS、疑似 PE · Revised Geneva、PERC）
+- 噁心、嘔吐或腹瀉（甲狀腺風暴 · JTA）
+- 有休克／持續低血壓等不穩定病況？（確診 PE · sPESI）
+- 有低血壓、體液流失或低有效循環容量？（AKI · 病因評估）
+- 近期腎毒性藥物、顯影劑或感染暴露？（AKI · 病因評估）
+- 有咳血、紫斑、溶血或血小板低下？（AKI · 病因評估）
+- 有出血線索（貧血與造血反應）
+- 胸／背／腹痛撕裂樣（主動脈 · ADD-RS）
+
+### 只提示，由醫師回答
+
+- 意識改變（消化道出血 · ABC）
+- 意識改變（如 GCS <15）（Sepsis-3／qSOFA）
+- 意識改變（定向力異常、嗜睡、昏迷）（確診 PE · PESI／ESC 風險）
+- 意識障礙（急性膽管炎 · Tokyo 2018、急性膽囊炎 · Tokyo 2018）
+- 新出現意識改變／肝性腦病變（肝損傷型態）
+- ACVPU 意識狀態（NEWS2）
+- 目前意識（DKA／HHS 條件）
+- 肝性腦病變（Child–Pugh）
+- 有抽搐或意識明顯變化？（低血鈉與滲透壓）
+- 已排除影響水分排泄的腎功能不全？（低血鈉與滲透壓）
+- 已排除相關甲狀腺功能異常？（低血鈉與滲透壓）
+- 臨床容量狀態（低血鈉與滲透壓）
+- 傳統VASc血管疾病：既往MI、PAD或主動脈斑塊（AF · 栓塞風險）
+- 缺血性心臟病史（如MI、陽性負荷試驗、缺血胸痛／硝酸鹽、病理Q波）（術前 · RCRI）
+- 已知CAD（MI／CABG／PCI）或≥3項危險因子（HTN、血脂、DM、近90天吸菸、早發CAD家族史）；只在18–50歲加分（胸痛 · EDACS／ADP）
+- 既往冠狀動脈介入（術前 · PCI時序與用藥）
+- 慢性心血管疾病（CISNE）
+- 初級預防：無已知ASCVD（MI、冠心症、中風／TIA、PAD）或心血管疾病（初級預防 · PREVENT、初級預防 · ASCVD PCE、初級預防 · SCORE2／OP）
+- 心房顫動（甲狀腺風暴 · BWPS）
+- 已確認臨床AF（不是僅裝置偵測AHRE）（AF · 抗凝評估流程）
+- 已確認臨床AF，且已另行評估特殊抗凝適應症（AF · 栓塞風險）
+- 有高血壓？（高／低血鉀 · 尿鉀比值）
+- 有高血壓？（代謝性鹼中毒追查）（動脈血氣 ABG／酸鹼分析）
+- 未控制高血壓（SBP>160mmHg）（HAS-BLED）
+- 低血壓（黏液水腫昏迷 · Popoveniuc）
+- 低血壓或休克（主動脈 · ADD-RS）
+- 平均動脈壓 MAP（血流動力學 · CO／CI／PVR、SOFA 原版）
+- 血行動力學不穩定（心跳停止、阻塞性休克或持續低血壓）（確診 PE · PESI／ESC 風險）
+- 過去一週 ≥2次透析，或 ≥24h 連續靜脈血液透析（MELD 3.0、肝硬化 · MELD-Na）
+- 採尿時有利尿劑作用？（動脈血氣 ABG／酸鹼分析）
+- 使用loop利尿劑（QT · Tisdale）
+- 重大出血史／出血傾向（如貧血）（HAS-BLED）
+- 過量飲酒（本版採≥8 drinks／週；需核對標準飲量）（HAS-BLED）
+- 目前飲酒：女性>2、男性>3杯／日（每杯10g ethanol）（疑似 DILI · updated RUCAM 2016）
+- 活動性癌症（疑似 PE · Revised Geneva）
+- 下肢：活動性癌症（疑似 DVT · 診斷路徑）
+- 活動癌症（住院VTE · IMPROVE）
+- 癌症治療中、近6月治療或緩和治療（疑似 DVT · Wells）
+- 目前癌症（住院出血 · IMPROVE bleeding）
+- 近一年有活動癌症（疑似TTP · PLASMIC）
+- 活動癌症：局部／遠端轉移或近6個月化療／放療（住院VTE · Padua）
+- 播散性惡性腫瘤（消化道出血 · ABC）
+- 過去一個月內手術或骨折（疑似 PE · Revised Geneva）
+- 近1個月內創傷或手術（住院VTE · Padua）
+- 臥床 ≥3日或近12週全麻／區域麻醉大手術（疑似 DVT · Wells）
+- 下肢：臥床 ≥3 日或 12 週內大手術（疑似 DVT · 診斷路徑）
+- 整條腿腫脹（疑似 DVT · Wells）
+- 凹陷水腫主要在症狀側（疑似 DVT · Wells）
+- 下肢：整條腿腫脹（疑似 DVT · 診斷路徑）
+- 下肢：症狀側凹陷水腫（疑似 DVT · 診斷路徑）
+- 下肢深靜脈觸壓痛且單側水腫（疑似 PE · Revised Geneva）
+- 有發燒、腹痛或其他感染徵象（腹水與感染評估）
+- 有符合臨床定義的發燒（HLH-2004）
+- 腹水（Child–Pugh）
+- 靜脈pH（DKA／HHS 條件、高血糖危象緩解）
+- 動脈 pH（）
+
 ## 其他診斷的建議工具
 
 - 確診 PE · PESI／ESC 風險／確診 PE · sPESI（已確診時）：`pulmonary (?:thrombo)?-?embol|(?-i:\bPE\b)`，排除 `septic|\bfat\b|amniotic|\bair\b|tumou?r embol`
@@ -105,7 +219,7 @@
 - 鈣／鎂／磷 · 單位與排泄率：`hypocalc|hypomagnes|hypermagnes|hypophosphat|hyperphosphat`
 - 下消化道出血 · Oakland：`lower (?:GI|gastro-?intestinal)(?: tract)? (?:bleed|ha?emorrhage)|diverticular (?:bleed|ha?emorrhage)`
 - Child–Pugh／MELD 3.0：`cirrhosis|varice\w* (?:with )?(?:bleed|ha?emorrhage)|hepatorenal|hepatic encephalopathy`
-- 腹水與感染評估／腹膜炎 · Runyon：`ascites|bacterial peritonitis`
+- 腹水與感染評估／腹膜炎 · Runyon：`ascites|bacterial peritonitis|decompensated (?:liver )?cirrhosis|hepatic encephalopathy|hepatorenal`
 - 急性膽管炎 · Tokyo 2018：`cholangitis`，排除 `sclerosing|primary biliary|autoimmune`
 - 急性膽囊炎 · Tokyo 2018：`cholecystitis`，排除 `^\W*chronic`
 - 酒精相關肝炎 · DF／MELD 3.0：`alcohol\w*(?:[- ](?:associated|related))? hepatitis`
@@ -122,7 +236,7 @@
 - 腫瘤溶解 · Cairo–Bishop：`tumou?r lysis`
 - 骨髓瘤 · SLiM-CRAB：`(?:multiple|plasma cell) myeloma`，排除 `smou?ldering`
 - CRS · ASTCT 2019：`cytokine release`
-- Sepsis-3／qSOFA／SOFA 原版：`\bsepsis\b|septic shock|urosepsis`
+- NEWS2／Sepsis-3／qSOFA／SOFA 原版：`\bsepsis\b|septic shock|urosepsis`
 - Duke-ISCVID 2023：`endocarditis`，排除 `marantic|nonbacterial`
 - ANC 與發燒條件／MASCC／FN 門診與感染評估：`neutropeni[ac] (?:fever|sepsis)|febrile neutropenia`
 - HScore：`h[a]?emophagocytic`
@@ -154,4 +268,7 @@
 - ACS：2025 ACC/AHA ACS 指引（GRACE、TIMI 用於風險分層，不作診斷）— https://www.ahajournals.org/doi/10.1161/CIR.0000000000001309
 - 上消化道出血：ACG 2021 指引，肝病與心衰竭定義 — https://www.darmzentrum-bern.ch/fileadmin/darmzentrum/Education/Bible_Class/2022/upper_GI_bleeding/ACG_-_Upper_GI_Bleed_2021.pdf
 - 急性胰臟炎：ACG 2024 指引摘要 — https://www.guidelinecentral.com/guideline/12896/
+- 敗血症：2026 SSC 指引，篩檢用 NEWS、NEWS2、MEWS 或 SIRS，優於單用 qSOFA，故 NEWS2 排第一 — https://link.springer.com/article/10.1007/s00134-026-08361-1 （只看摘要）
+- 肝硬化腹水：AASLD 2021、EASL 2018，因腹水或併發症住院應做診斷性腹水穿刺，故失代償時加推腹水工具（只看摘要）
+- DKA／HHS：2024 ADA/EASD 共識；低血鈉：2014 歐洲指引，未找到新版；AKI：KDIGO 2012，2026 版仍為草案；心房顫動：2024 ESC（均只看摘要，工具未變更）
 - 其他診斷的對照只依 Compass 工具本身的用途配對，未逐一查證指引。

@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-import compass, compass_catalogue as catalogue, compass_ui, complaints, email_flow
+import compass, compass_catalogue as catalogue, compass_history as history, intake, compass_ui, complaints, email_flow
 from discord_prototype import IntakeView
 from intake import Intake
 
@@ -336,10 +336,10 @@ return [c.id,c.example,g.calculate(c.id,e).steps]}))))"""
 
     def test_rules(self):
         known = {k for r in catalogue.MORE for k in r[2]}; self.assertLessEqual(known, set(self.tools))
-        for name, expected in {'Hyponatremia': {'sodium'}, 'Acute cholangitis': {'cholangitis'}, 'Sepsis due to urinary tract infection': {'sepsis', 'sofa'},
+        for name, expected in {'Hyponatremia': {'sodium'}, 'Acute cholangitis': {'cholangitis'}, 'Sepsis due to urinary tract infection': {'news', 'sepsis', 'sofa'},
                                'Atrial fibrillation with rapid ventricular response': {'af', 'bled', 'af-decision'}, 'Diabetic ketoacidosis': {'crisis', 'resolution'},
                                'Acute kidney injury': {'aki', 'akipath', 'fraction'}, 'Alcoholic hepatitis': {'maddrey', 'meld'}, 'Gout': {'gout'},
-                               'Hypoxemic respiratory failure': {'oxygen', 'aagradient'}, 'Decompensated cirrhosis precipitated by sepsis': {'child', 'meld'}}.items():
+                               'Hypoxemic respiratory failure': {'oxygen', 'aagradient'}, 'Decompensated cirrhosis precipitated by sepsis': {'child', 'meld', 'ascites', 'runyon'}, 'Liver cirrhosis': {'child', 'meld'}}.items():
             with self.subTest(name): self.assertEqual(self.names(dx(name)), expected)
         for name in ('Primary sclerosing cholangitis', 'Septic arthritis', 'Leukemia', 'Costochondritis', 'Lupus anticoagulant', 'Asepsis', 'Hypopituitarism'):
             with self.subTest(name): self.assertEqual(self.names(dx(name)), set())
@@ -352,6 +352,85 @@ return [c.id,c.example,g.calculate(c.id,e).steps]}))))"""
     def test_search(self):
         self.assertIn('sodium', catalogue.search('低血鈉', self.tools)); self.assertEqual(catalogue.search('grace', self.tools)[0], 'grace')
         self.assertEqual(catalogue.search('zzz', self.tools), []); self.assertEqual(catalogue.search(' ', self.tools), [])
+
+
+def everything():
+    """A synthetic patient with every finding present and every disease, treatment and value recorded."""
+    c = case(*complaints.COMPLAINTS, **{k: {'age': 70, 'ph': 7.2, 'inr': 1.5, 'temperature': 38.5, 'spo2': 92}.get(k, 30) for k in intake.MEASURES})
+    for key in complaints.COMPLAINTS:
+        for s in complaints.sections(key): c.selections[s['key']] = list(s['options'])
+    c.set_sex('女性'); c.set_social('cigarette', 'current smoker'); c.set_social('alcohol', 'heavy drinking')
+    for key in intake.PMH_KEYS: c.set_selection(key, [d for d in intake.TREATMENTS if c.section_def(key) and d in c.section_def(key)[1]])
+    for d in c.selected_diseases(): c.set_treatment(d, intake.TREATMENTS[d])
+    return c
+
+
+class History(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = catalogue.load(); cls.labels = {f['label'] for t in compass.bridge({'list': True}) for f in t['fields']}
+
+    def draft(self, key, c):
+        return compass.Draft(self.tools[key][1], c, [])
+
+    def test_table_names_still_exist(self):
+        self.assertLessEqual(set(history.TABLE), self.labels); self.assertFalse(set(history.FILL) & set(history.HINT))
+        self.assertLessEqual({k[0] for k in catalogue.SAME} - self.labels, set())
+        options = {o for k in complaints.COMPLAINTS for s in complaints.sections(k) for o in s['options']}
+        source = Path(history.__file__).read_text()
+        used = {o for m in re.findall(r"(?:present|finding)\(([^)]*)\)", source) for o in re.findall(r"'([^']+)'", m)}
+        self.assertLessEqual(used - {'hemoptysis'}, options)
+        pairs = [p for t in re.findall(r"treated\((\('.*?\))\)", source) for p in re.findall(r"\('([^']+)', '([^']+)'\)", t)]
+        self.assertGreater(len(pairs), 5)
+        for d, t in pairs: self.assertIn(t, intake.TREATMENTS[d])
+
+    def test_every_row_works_and_hints_never_answer(self):
+        c = everything()
+        for label, source in history.FILL.items():
+            with self.subTest(label): self.assertIsNotNone(source(c)[0])
+        for label, source in history.HINT.items():
+            with self.subTest(label): value, note = source(c); self.assertIsNone(value); self.assertTrue(note)
+
+    def test_nothing_recorded_means_nothing_filled(self):
+        c = case(*(k for k in complaints.COMPLAINTS if k != 'hemoptysis'))  # that complaint is itself an answer
+        c.set_social('cigarette', 'denied'); c.set_social('alcohol', 'denied')  # the intake's defaults
+        for label, source in history.TABLE.items():
+            with self.subTest(label): self.assertEqual(source(c), (None, ''))
+
+    def test_same_history_reaches_every_tool(self):
+        c = case('fever'); c.set_selection('pmh_chronic', ['糖尿病', '心衰竭', '中風'])
+        for key, field in (('af', 'dm'), ('af', 'hf'), ('af', 'stroke'), ('bled', 'stroke'), ('crisis', 'diabetes'), ('abcd2', None), ('rcri', None), ('pesi', None)):
+            values = self.draft(key, c).values
+            self.assertIn('yes', values.values(), key)
+            if field: self.assertEqual(values[field], 'yes')
+        self.assertNotIn('no', self.draft('af', c).values.values())
+        c.set_sex('男性'); self.assertEqual(self.draft('af', c).values['female'], 'no')
+
+    def test_mental_change_and_follow_up_values_are_not_filled(self):
+        c = everything()
+        for key in ('sepsis', 'abc', 'pesi', 'cholangitis', 'news', 'crisis', 'child'):
+            d = self.draft(key, c)
+            for f in d.tool.fields:
+                if re.search('意識|腦病變', f.label): self.assertNotIn(f.key, d.values, key); self.assertTrue(d.hints[f.key], key)
+        self.assertFalse([f for f in self.tools['resolution'][1].fields if f.key in self.draft('resolution', c).values])
+        self.assertEqual(self.draft('crisis', c).values['bohb'], 30); self.assertNotIn('ph', self.draft('crisis', c).values)
+
+    def test_contradiction_is_unknown(self):
+        c = case('hyponatremia', 'hyperglycemia'); label = '有低血壓、體液流失或低有效循環容量？'
+        c.cycle_tristate('hyponatremia_exam', '脫水徵象'); self.assertEqual(history.TABLE[label](c)[0], 'yes')
+        c.cycle_tristate('hyperglycemia_exam', '脫水徵象'); c.cycle_tristate('hyperglycemia_exam', '脫水徵象')
+        self.assertIsNone(history.TABLE[label](c)[0]); self.assertIn('矛盾', history.TABLE[label](c)[1])
+
+    async def test_full_patient_fits_every_form(self):
+        v = IntakeView(1); v.case = everything(); v.reviewed_summary = v.case.summary()
+        s = compass_ui.Session(v, v.reviewed_summary, {'main_differential': [dx('Sepsis')], 'must_not_miss': []}, 'claude')
+        for key in s.all:
+            form = s.form(key); d = form.draft
+            for f in d.tool.fields:
+                if f.key in d.values and f.kind in ('yn', 'choice'):
+                    self.assertIn(d.values[f.key], dict(f.options) or ('yes', 'no'), f'{key}.{f.key}')
+            for n in range(len(form.pages()) if hasattr(form, 'pages') else 1):
+                form.page = n; form.rebuild(); Screens.assert_discord_accepts(self, form, form.heading(), key)
 
 
 class Mail(unittest.TestCase):

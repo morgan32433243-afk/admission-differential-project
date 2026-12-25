@@ -307,7 +307,8 @@ class PagedForm(ToolForm):
         if f.kind == 'check':
             return text + ('：**已勾選**' if f.key in d.values else '：未勾選')
         if f.key not in d.values:
-            return text + '：未知'
+            note = d.hints.get(f.key)
+            return text + '：未知' + (f'｜{note}' if note else '')
         source = d.sources[f.key]
         value = f'{d.values[f.key]:.10g}' if f.kind == 'num' else d.text(f)
         return f"{text}：**{value}**" + (f'（{source}）' if source != '手動填寫' else '')
