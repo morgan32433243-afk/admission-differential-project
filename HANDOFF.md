@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-25 18:06（Claude Code）：使用者同意後重啟 Clinical gateway，載入 `claude/compass-link`（Clinical Compass 銜接）；重啟前無進行中的模型工作。Discord／iPhone 實測與第二封信寄送仍待驗證。
+
 2026-12-25（Claude Code，分支 `claude/compass-link`）：**鑑別後銜接 Clinical Compass**，未改動 Compass 專案。使用者確認範圍為肺栓塞、肺炎、ACS、上消化道出血、胰臟炎，在 Discord 計算並可放入信件。
 - 流程：鑑別 → 原有自動寄信（不變）→ 「可能適用的工具」清單 → 選工具 → 確認適用條件、補是非題／數值 → 計算 → 按「寄送計算結果」另寄一封（主旨仍 `new pa`，含摘要、鑑別與計算；相同內容不重寄）。
 - 規則：`compass.py` 固定對照表比對英文診斷名稱；只帶入同義欄位，近似者（如「近期手術」對「近 4 週手術」）僅提示、保持未知；疾病未勾選＝未知；問診有無矛盾＝未知；適用條件未全答「是」或未滿 18 歲不計算；改答案會清除該工具舊結果，改收案資料則整份作廢。
