@@ -223,6 +223,48 @@ class Screens(unittest.IsolatedAsyncioTestCase):
         self.assertIn('不受影響', i.followup.send.call_args.args[0])
 
 
+    def assert_discord_accepts(self, view, content, name):
+        """The limits Discord enforces with a 400, which the user only sees as 'did not respond'."""
+        rows = view.to_components(); self.assertTrue(1 <= len(rows) <= 5, name); self.assertTrue(1 <= len(content) <= 2000, name)
+        ids = [c['custom_id'] for r in rows for c in r['components']]; self.assertEqual(len(ids), len(set(ids)), name)
+        for r in rows:
+            self.assertLessEqual(len(r['components']), 5, name)
+            for c in r['components']:
+                if c['type'] == 2: self.assertTrue(1 <= len(c['label']) <= 80, name); continue
+                self.assertEqual(len(r['components']), 1, name); self.assertLessEqual(len(c.get('placeholder') or ''), 150, name)
+                options = c['options']; values = [o['value'] for o in options]
+                self.assertTrue(1 <= len(options) <= 25, name); self.assertEqual(len(values), len(set(values)), f'{name}: {values}')
+                self.assertLessEqual(sum(bool(o.get('default')) for o in options), 1, name)
+                for o in options:
+                    self.assertTrue(1 <= len(o['value']) <= 100 and 1 <= len(o['label']) <= 100, name); self.assertLessEqual(len(o.get('description') or ''), 100, name)
+
+    async def test_discord_accepts_every_form_empty_and_filled(self):
+        s = await self.session(); self.assert_discord_accepts(compass_ui.ToolList(s), compass_ui.ToolList(s).heading(), 'list')
+        for g in [None, *catalogue.GROUPS]: self.assert_discord_accepts(compass_ui.Browser(s, g), 'x', g)
+        for key in s.all:
+            for fill_in in (False, True):
+                form = s.form(key)
+                if fill_in:
+                    for f in form.draft.tool.gates + form.draft.tool.fields:
+                        if f.kind == 'num': form.draft.number(f.key, f'{f.limits[1]:.10g}')
+                        elif f.kind != 'intake': form.draft._set(f.key, f.options[-1][0] if f.options else 'yes')
+                for n in range(len(form.pages()) if hasattr(form, 'pages') else 1):
+                    form.page = n; form.rebuild(); self.assert_discord_accepts(form, form.heading(), key)
+                numbers = [f for f in form.draft.tool.fields if f.kind == 'num']
+                for n in range(0, len(numbers), 5):
+                    for item in compass_ui.NumberModal(form, numbers[n:n + 5]).children:
+                        c = item.to_component_dict(); self.assertTrue(1 <= len(c['label']) <= 45, key); self.assertLessEqual(len(c.get('placeholder') or ''), 100, key)
+                        self.assertLessEqual(len(c.get('value') or ''), 12, key)
+
+    async def test_own_unknown_option_is_not_blank(self):
+        s = await self.session(); form = s.form('sodium')
+        f = next(f for f in form.draft.tool.fields if 'unknown' in dict(f.options)); form.page = next(n for n, p in enumerate(form.pages()) if f in [x for _, b in p for x in b])
+        form.rebuild(); menu = next(c for c in form.children if any(o.value == 'unknown' for o in getattr(c, 'options', [])))
+        for picked, expected in (('unknown', 'unknown'), (compass_ui.BLANK, None)):
+            menu._values = [picked]
+            with patch.object(type(menu), 'values', [picked]): await menu.callback(self.click())
+            self.assertEqual(form.draft.values.get(f.key), expected)
+
     async def test_all_forms_and_menus_fit_discord(self):
         s = await self.session(); self.assertGreaterEqual(len(s.all), 161)
         menu = compass_ui.ToolList(s); self.assertLessEqual(len(menu.heading()), 2000)

@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-25 19 時前後（Claude Code）：使用者在 iPhone 開「低血鈉與滲透壓」時 Discord 顯示未回應。原因是 Compass 選單自有 `unknown` 值，與表單的空白選項撞名（HTTP 400，影響 5 個工具）；空白值改為 `__blank__`，並新增依 Discord 限制檢查所有表單的測試。修正後待 iPhone 複測。
+
 2026-12-25 夜（Claude Code，使用者同意後提交至 main 並重啟上線）：使用者要求接入全部工具，並授權由 Claude 依指引決定規則。
 
 - `compass_catalogue.py`：直接讀 Compass 各 `*-ui.mjs` 的表單與計算函式，161 個全部可用；Compass 改版後自動跟上。只有「題目名稱＋單位完全相同」才帶入問診數值。`MORE` 為其他診斷的建議工具，只依工具用途配對，未逐一查證指引。

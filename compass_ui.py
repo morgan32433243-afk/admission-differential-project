@@ -10,6 +10,7 @@ import compass_catalogue as catalogue
 logger = logging.getLogger(__name__)
 MARK = {None: '❔', 'yes': '✅', 'no': '🚫'}
 STYLE = {None: discord.ButtonStyle.secondary, 'yes': discord.ButtonStyle.success, 'no': discord.ButtonStyle.primary}
+BLANK = '__blank__'  # not a Compass value; some Compass menus have their own 'unknown'
 STALE = '收案資料已變更，舊的計算不適用；請重新查看摘要並產生鑑別。'
 
 
@@ -226,12 +227,12 @@ class ToolForm(_Owned):
     def choice(self, f, row):
         current = self.draft.values.get(f.key)
         menu = discord.ui.Select(placeholder=f'{f.short}：未知'[:150], row=row, options=[
-            discord.SelectOption(label='未知', value='unknown')] + [
+            discord.SelectOption(label='未填', value=BLANK)] + [
             discord.SelectOption(label=f'{f.short}：{text}'[:100], value=value, default=value == current) for value, text in f.options])
 
         async def picked(interaction):
             if await self.fresh(interaction):
-                self.draft.choose(f.key, None if menu.values[0] == 'unknown' else menu.values[0])
+                self.draft.choose(f.key, None if menu.values[0] == BLANK else menu.values[0])
                 await self.changed(interaction)
         menu.callback = picked
         return menu
