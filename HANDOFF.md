@@ -6,6 +6,8 @@ GitHub：`git@github.com:morgan32433243-afk/admission-differential-project.git`�
 
 ## 最新狀態：2026-12-07
 
+2026-12-25 晚（Claude Code）：**Clinical Compass 銜接經使用者以 iPhone 虛構案例實測**：Wells PE 9 分（符合預期）、第二封 `new pa` 計算結果信醫院端已收到、「近期手術」只出現提示、修改收案資料後舊計算被擋下、按鈕可接受。其餘 7 個工具只通過自動測試，尚未在 iPhone 操作；對照表待醫師審閱（`COMPASS_REVIEW.md`）。使用者同意將 `claude/compass-link`（含 `codex/email-flow`）併入 `main`。
+
 2026-12-25 18:06（Claude Code）：使用者同意後重啟 Clinical gateway，載入 `claude/compass-link`（Clinical Compass 銜接）；重啟前無進行中的模型工作。Discord／iPhone 實測與第二封信寄送仍待驗證。
 
 2026-12-25（Claude Code，分支 `claude/compass-link`）：**鑑別後銜接 Clinical Compass**，未改動 Compass 專案。使用者確認範圍為肺栓塞、肺炎、ACS、上消化道出血、胰臟炎，在 Discord 計算並可放入信件。
