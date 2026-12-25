@@ -1,16 +1,25 @@
-// Synthetic-case prototype. Caller must confirm applicability; no automated selection.
-import { calculateGI } from '/Users/morgan/clinical-compass-v1/dist/gi-engine.mjs';
-
+// Runs one allow-listed Clinical Compass calculation. All formulas stay in Compass.
+// stdin: {"tool": "...", "values": {...}}  stdout: {"steps", "warnings", "metrics"}
+const DIST = new URL(`file://${process.env.COMPASS_DIST || '/Users/morgan/clinical-compass-v1/dist'}/`);
+const CHEST = ['chest-engine.mjs', 'calculateChest'], CARDIO = ['cardio-engine.mjs', 'calculateCardio'], GI = ['gi-engine.mjs', 'calculateGI'];
+const TOOLS = {
+  wells_pe: [...CHEST, 'pe', ['age', 'hr', 'sbp', 'unstable', 'dvt', 'likely', 'immobile', 'history', 'hemoptysis', 'cancer', 'dd', 'ddunit']],
+  perc: [...CHEST, 'perc', ['lowrisk', 'roomair', 'unstable', 'age', 'hr', 'sbp', 'spo2', 'leg', 'hemoptysis', 'trauma', 'history', 'estrogen']],
+  cap: [...CHEST, 'cap', ['age', 'confusion', 'bun', 'rr', 'sbp', 'dbp', 'ventilation', 'pressors', 'pf', 'multilobar', 'leukopenia', 'platelets', 'temp', 'fluids']],
+  psi: ['chest-extension-engine.mjs', 'calculateChestExtension', 'psi', ['age', 'sex', 'nursing', 'neoplastic', 'liver', 'chf', 'cvd', 'renal', 'mental', 'rr', 'sbp', 'temp', 'hr', 'ph', 'bun', 'na', 'glucose', 'hct', 'pao2', 'spo2', 'effusion']],
+  heart: [...CARDIO, 'heart', ['applicable', 'history', 'ecg', 'age', 'risks', 'atherosclerosis', 'troponin', 'uln']],
+  timi: [...CARDIO, 'timi', ['applicable', 'age', 'risk3', 'stenosis', 'aspirin', 'angina', 'st', 'marker']],
+  ugib: [...GI, 'ugib', ['age', 'sex', 'bun', 'hb', 'sbp', 'hr', 'melena', 'syncope', 'liver', 'failure', 'albumin', 'inr', 'mental']],
+  bisap: [...GI, 'pancreas', ['within24', 'age', 'bun', 'gcs', 'sirs', 'effusion']],
+};
 let data = '';
 for await (const chunk of process.stdin) data += chunk;
 try {
-  const request = JSON.parse(data);
-  if (request.tool !== 'bisap' || request.confirmed_pancreatitis !== true || request.within24 !== true) throw new Error('需由醫師確認急性胰臟炎及入院24小時內資料。');
-  const allowed = ['age', 'bun', 'gcs', 'sirs', 'effusion'];
-  if (!request.values || Object.keys(request.values).some(k => !allowed.includes(k))) throw new Error('無效欄位');
-  const result = calculateGI('pancreas', {...request.values, within24:'yes'});
-  // Only BISAP; other pancreas outputs require additional patient data.
-  const g = result.metrics.bisap;
-  if (!g) throw new Error('羅盤未返回 BISAP');
-  process.stdout.write(JSON.stringify({tool:'BISAP', purpose:'已診斷急性胰臟炎之預後風險評估，非診斷工具', inputs:request.values, score:g, warnings:result.warnings, source:'Clinical Compass gi-engine.mjs，原工具來源待核查', clinical_validation:'未經臨床驗證'}));
+  const { tool, values } = JSON.parse(data);
+  if (!Object.hasOwn(TOOLS, tool)) throw new Error('未知工具');
+  const [file, fn, id, fields] = TOOLS[tool];
+  if (!values || Object.keys(values).some(k => !fields.includes(k))) throw new Error('無效欄位');
+  const result = (await import(new URL(file, DIST)))[fn](id, values);
+  if (result.errors?.length) throw new Error(result.errors.join('；'));
+  process.stdout.write(JSON.stringify({ steps: result.steps, warnings: result.warnings, metrics: result.metrics }));
 } catch (err) { process.stderr.write(String(err.message)); process.exitCode = 1; }

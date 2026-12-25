@@ -1,7 +1,6 @@
 """Standalone Discord intake prototype. Synthetic cases only; no model calls."""
 import os
 import asyncio
-import json
 import subprocess
 import discord
 from discord import app_commands
@@ -9,6 +8,7 @@ from intake import Intake, SECTIONS, MEASURES
 from model_runner import generate
 from complaints import model_context
 from email_flow import draft_and_send, EmailError
+from compass_ui import offer
 
 TOKEN = os.environ.get("ADMISSION_DISCORD_BOT_TOKEN")
 USER_ID = os.environ.get("ADMISSION_DISCORD_USER_ID")
@@ -28,8 +28,9 @@ client = Client()
 model_lock = asyncio.Lock()
 
 class EmailRetryView(discord.ui.View):
-    def __init__(self, controller, snapshot, sections, engine):
+    def __init__(self, controller, snapshot, sections, engine, compass=''):
         super().__init__(timeout=1800)
+        self.compass = compass
         self.controller, self.snapshot, self.sections, self.engine = controller, snapshot, sections, engine
 
     async def interaction_check(self, interaction):
@@ -38,40 +39,7 @@ class EmailRetryView(discord.ui.View):
     @discord.ui.button(label='重試寄信', style=discord.ButtonStyle.secondary)
     async def retry(self, interaction, button):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        await self.controller.send_result_email(interaction, self.snapshot, self.sections, self.engine)
-
-class BisapModal(discord.ui.Modal, title="BISAP｜限虛構病例"):
-    applicable = discord.ui.TextInput(label="已確診胰臟炎且資料於入院24小時內？填 yes", max_length=3)
-    age = discord.ui.TextInput(label="年齡（歲）", required=False, max_length=4)
-    bun = discord.ui.TextInput(label="BUN（mg/dL）", required=False, max_length=8)
-    gcs = discord.ui.TextInput(label="GCS（3–15）", required=False, max_length=3)
-    signs = discord.ui.TextInput(label="SIRS ≥2 與肋膜積液：yes/no/unknown,yes/no/unknown", required=False, max_length=32)
-    def __init__(self, parent):
-        super().__init__(timeout=600)
-        self.parent_view = parent
-    async def on_submit(self, interaction):
-        if str(self.applicable).strip().lower() != 'yes':
-            await interaction.response.send_message('未確認適用條件，未計算。', ephemeral=True)
-            return
-        try:
-            vals = {k: str(getattr(self, k)).strip() for k in ('age', 'bun', 'gcs')}
-            signs = str(self.signs).strip().lower().split(',') if str(self.signs).strip() else ['unknown', 'unknown']
-            if len(signs) != 2 or any(s not in ('yes', 'no', 'unknown') for s in signs):
-                raise ValueError('請以 yes/no/unknown,yes/no/unknown 輸入兩項。')
-            vals.update(sirs=signs[0], effusion=signs[1])
-            request = {'tool':'bisap', 'confirmed_pancreatitis':True, 'within24':True, 'values':vals}
-            proc = await asyncio.to_thread(subprocess.run, ['node', os.path.join(os.path.dirname(__file__), 'compass_bridge.mjs')], input=json.dumps(request), text=True, capture_output=True, timeout=10)
-            if proc.returncode:
-                raise ValueError('計算失敗，請檢查輸入。')
-            result = json.loads(proc.stdout)
-            score = result['score']
-            status = f"{score['min']} 分" if score['complete'] else f"{score['min']}–{score['max']} 分（缺值可能範圍）"
-            self.parent_view.score_text = f"BISAP: {status}；{result['purpose']}；缺項：{', '.join(score['missing']) or '無'}。"
-            self.parent_view.score_snapshot = self.parent_view.case.summary()
-            warnings = '\n'.join(result['warnings'])
-            await interaction.response.send_message(f"BISAP：{status}\n用途：{result['purpose']}\n缺項：{', '.join(score['missing']) or '無'}\n{warnings}\n來源：Clinical Compass；教育原型，尚未臨床驗證。"[:1900], ephemeral=True)
-        except (ValueError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+        await self.controller.send_result_email(interaction, self.snapshot, self.sections, self.engine, self.compass)
 
 class Details(discord.ui.Modal, title="腹痛：數值及補充（虛構案例）"):
     pain = discord.ui.TextInput(label="疼痛分數 0–10", required=False, max_length=5)
@@ -152,8 +120,6 @@ class IntakeView(discord.ui.View):
         self.reviewed_summary = None
         self.email_state = {}
         self.email_lock = asyncio.Lock()
-        self.score_text = None
-        self.score_snapshot = None
         self.refresh_select()
         groups = discord.ui.Select(placeholder='選擇生命徵象或抽血表單', options=[discord.SelectOption(label=v[0],value=k) for k,v in GROUPS.items()], row=3)
         async def group_callback(interaction):
@@ -234,32 +200,29 @@ class IntakeView(discord.ui.View):
                     lines.append('模型未列出；不代表已排除。')
                 for c in sections[key]:
                     lines.append(f"{c['english_diagnosis']} ({c['certainty']})\n支持：{c['support']}\n待補：{c['missing']}")
-            if self.score_text and self.score_snapshot == snapshot and snapshot == self.case.summary():
-                lines.append('Clinical Compass｜' + self.score_text)
-            elif self.score_text:
-                lines.append('Clinical Compass：收案資料已變更，請重新確認並計算 BISAP。')
             text = '\n\n'.join(lines)
             chunks = [text[i:i+1800] for i in range(0, len(text), 1800)]
             for index, chunk in enumerate(chunks):
                 await interaction.followup.send(f'（{index + 1}/{len(chunks)}）\n{chunk}', ephemeral=True)
             await self.send_result_email(interaction, snapshot, sections, engine)
+            await offer(interaction, self, snapshot, sections, engine)
         except (RuntimeError, subprocess.TimeoutExpired):
             await interaction.followup.send('模型執行失敗或逾時，資料仍保留，可稍後重試。', ephemeral=True)
 
-    async def send_result_email(self, interaction, snapshot, sections, engine):
+    async def send_result_email(self, interaction, snapshot, sections, engine, compass=''):
         async with self.email_lock:
             if snapshot != self.case.summary() or snapshot != self.reviewed_summary:
                 await interaction.followup.send('資料已變更；請重新確認摘要並產生鑑別，未寄送信件。', ephemeral=True)
                 return
             try:
-                result = await asyncio.to_thread(draft_and_send, snapshot, sections, engine, self.email_state)
+                result = await asyncio.to_thread(draft_and_send, snapshot, sections, engine, self.email_state, compass=compass)
             except EmailError as exc:
                 await interaction.followup.send(str(exc), ephemeral=True,
-                    view=EmailRetryView(self, snapshot, sections, engine))
+                    view=EmailRetryView(self, snapshot, sections, engine, compass))
                 return
             except Exception:
                 await interaction.followup.send('寄信流程發生錯誤，問診資料仍保留；請檢查設定與 Mail.app。',
-                    ephemeral=True, view=EmailRetryView(self, snapshot, sections, engine))
+                    ephemeral=True, view=EmailRetryView(self, snapshot, sections, engine, compass))
                 return
             if result == 'dry_run':
                 await interaction.followup.send('已完成寄信內容 dry-run；尚未寄出。', ephemeral=True)
@@ -273,8 +236,6 @@ class IntakeView(discord.ui.View):
     @discord.ui.button(label="確認摘要並用 Codex", row=2)
     async def codex(self, interaction, button):
         await self.run_model(interaction, 'codex')
-
-    # BISAP 按鈕依使用者要求移除（2026-12-15）；BisapModal 與 compass_bridge.mjs 保留，待日後依診斷推薦工具時再接。
 
 @client.tree.command(name="abdominal_intake", description="腹痛問診原型（僅限虛構案例）")
 async def abdominal_intake(interaction: discord.Interaction):

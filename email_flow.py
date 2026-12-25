@@ -35,7 +35,7 @@ IDENTIFIERS = (
 def identifier_hits(text: str) -> list[str]:
     return [label for label, pattern in IDENTIFIERS if pattern.search(text)]
 
-def build_message(snapshot: str, sections: dict, engine: str) -> str:
+def build_message(snapshot: str, sections: dict, engine: str, compass: str = '') -> str:
     if not snapshot.strip() or engine not in ('claude', 'codex'):
         raise EmailError('摘要或模型資料無效')
     lines = ['虛構案例', '未列項目為未知，不代表陰性。', '', '【醫師確認的摘要】', snapshot,
@@ -47,6 +47,8 @@ def build_message(snapshot: str, sections: dict, engine: str) -> str:
             lines.append('模型未列出；不代表已排除。')
         for item in items:
             lines.append(f"{item['english_diagnosis']} ({item['certainty']})\n支持：{item['support']}\n待補：{item['missing']}")
+    if compass:
+        lines += ['', '【Clinical Compass 計算（醫師確認適用條件後執行）】', compass]
     return '\n'.join(lines)
 
 def load_config(path: Path = LOCAL_CONFIG) -> dict:
@@ -84,14 +86,15 @@ def mark_submitted(digest: str) -> None:
     with sqlite3.connect(LEDGER, timeout=10) as db:
         db.execute('UPDATE deliveries SET status = ? WHERE fingerprint = ?', ('submitted', digest))
 
-def draft_and_send(snapshot: str, sections: dict, engine: str, state: dict, config_path: Path = LOCAL_CONFIG, adapter=None) -> str:
+def draft_and_send(snapshot: str, sections: dict, engine: str, state: dict, config_path: Path = LOCAL_CONFIG, adapter=None, compass: str = '') -> str:
     """Retries are allowed before submission; uncertain hand-offs remain blocked across restarts."""
-    body = build_message(snapshot, sections, engine)
+    body = build_message(snapshot, sections, engine, compass)
     hits = identifier_hits(body)
     if hits:
         raise EmailError('疑似含識別資訊（' + '、'.join(hits) + '），已拒絕寄送。')
     config = load_config(config_path)
-    digest = hashlib.sha256(snapshot.encode('utf-8')).hexdigest()
+    # A result mail is a second, separate delivery: same case, different content.
+    digest = hashlib.sha256((snapshot + ('\0compass\0' + compass if compass else '')).encode('utf-8')).hexdigest()
     if state.get(digest) in ('submitted', 'uncertain'):
         raise EmailError('此摘要已提交或寄送結果不明，為避免重複不再寄送；請先確認 Mail.app。')
     if config['dry_run']:
